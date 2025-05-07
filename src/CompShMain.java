@@ -21,8 +21,12 @@ public class CompShMain {
          if (parser.getNumberOfSyntaxErrors() == 0) {
             // print LISP-style tree:
             // System.out.println(tree.toStringTree(parser));
-            CompShSemanticCheck visitor0 = new CompShSemanticCheck();
-            visitor0.visit(tree);
+            
+            // CompShSemanticCheck visitor0 = new CompShSemanticCheck();
+            // visitor0.visit(tree);
+
+            CompShExecutor executor = new CompShExecutor();
+            executor.visit(tree);
          }
       }
       catch(IOException e) {
