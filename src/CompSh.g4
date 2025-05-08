@@ -10,16 +10,11 @@ stat
 
 
 declaration:
-  ID ':' 'TEXT' | 'INTEGER' | 'REAL' | 'PROGRAM';
+  ID ':' TYPE;
+
 
 assignment:
   'store' 'in' ID;
-
-
-// execute an external program (direct input or variable call)
-execute
-    : '!' expr '!'                 #ExprExecute
-    ;
 
 
 // semantic expressions
@@ -31,28 +26,21 @@ expr:
     | INTEGER                                                   #ExprInt
     | REAL                                                      #ExprReal
     | ID                                                        #ExprId
-    | execute                                                   #ExprExecute
-    | type=(TEXT | INTEGER | REAL | PROGRAM) '(' expr ')'       #ExprConvert
+    | '!' expr '!'                                              #ExprExecute
+    | TYPE '(' expr ')'                                         #ExprConvert
     | '(' expr ')'                                              #ExprParens 
-    | expr PIPE channel_selector? expr                          #ExprPipe
+    | expr '|' channel? expr                                    #ExprPipe
   ;
-
 
 
 // pipe expressions
-channel_selector:
-    [$|&?];
+channel:
+    '$' | '|' | '&' | '?'
   ;
 
 
-
-
-
-
-// characters
-PIPE: '|';
-
 // data types
+TYPE: TEXT | INTEGER | REAL | PROGRAM;
 TEXT: 'text';
 INTEGER: 'integer';
 REAL: 'real';
@@ -74,3 +62,5 @@ fragment LETTER: [a-zA-Z_];
 
 // ignores (add comments here)
 WS: [ \t\r\n]+ -> skip;
+LINE_COMMENT: '#' .*? '\n' -> skip;            // only one line comment
+COMMENT: '##' (COMMENT | .)*? '##' -> skip;    // multi-line comment
