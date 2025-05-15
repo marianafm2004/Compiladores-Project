@@ -52,7 +52,7 @@ output:
   ;
 
 input:
-    'stdin' STRING
+    'stdin' STRING?
   ;
 
 cast: 
