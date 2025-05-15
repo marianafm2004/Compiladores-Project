@@ -3,9 +3,9 @@ grammar CompSh;
 program: (stat ';'?)* EOF;
 
 stat
-  : declaration                    #StatDeclaration
-  | assignment                     #StatAssignment
-  | expr                           #StatExpr
+  : declaration ';'?                    #StatDeclaration
+  | assignment ';'?                     #StatAssignment
+  | expr ';'?                           #StatExpr
   ;
 
 
@@ -14,7 +14,9 @@ declaration:
 
 
 assignment:
-  'store' 'in' ID;
+  'store' 'in' ID                  #AssignmentDefault
+  | 'store' 'in' ID ':' TYPE       #AssignmentDeclare
+  ;
 
 
 // semantic expressions
@@ -29,13 +31,32 @@ expr:
     | '!' expr '!'                                              #ExprExecute
     | TYPE '(' expr ')'                                         #ExprConvert
     | '(' expr ')'                                              #ExprParens 
-    | expr '|' channel? expr                                    #ExprPipe
+    | expr '|' channel? expr                                    #ExprPipeExpr
+    | expr '|' channel? assignment                              #ExprPipeAssignment
+    | expr '|' channel? output                                  #ExprPipeOutput
+    | input ('|' output)                                        #ExprPipeInputOuput
+    | input                                                     #ExprPipeInputCast
+    | cast '|' assignment                                       #ExprPipeCast
+    | 'NL'                                                      #ExprNL
   ;
 
 
 // pipe expressions
 channel:
     '$' | '|' | '&' | '?'
+  ;
+
+output:
+    'stdout'
+    | 'stderr'
+  ;
+
+input:
+    'stdin' STRING
+  ;
+
+cast: 
+    TYPE '(' expr ')'
   ;
 
 
