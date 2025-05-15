@@ -25,8 +25,8 @@ expr:
     | expr op=('*'|'/') expr                                    #ExprMulDiv
     | expr op=('+'|'-') expr                                    #ExprPlusMinus
     | STRING                                                    #ExprStr
-    | INTEGER                                                   #ExprInt
-    | REAL                                                      #ExprReal
+    | INT                                                       #ExprInt
+    | FLOAT                                                     #ExprFloat
     | ID                                                        #ExprId
     | '!' expr '!'                                              #ExprExecute
     | TYPE '(' expr ')'                                         #ExprConvert
