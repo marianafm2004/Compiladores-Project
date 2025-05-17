@@ -18,6 +18,13 @@ public class Value {
         return type.equals("text");
     }
 
+    public boolean isProgram() {
+        return type.equals("program");
+    }
+
+    public String getTypeName() {
+        return type;
+    }
 
     @Override
     public String toString() {

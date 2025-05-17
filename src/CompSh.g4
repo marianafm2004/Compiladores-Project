@@ -8,39 +8,35 @@ stat
   | expr ';'?                           #StatExpr
   ;
 
-
 declaration:
   ID ':' TYPE;
-
 
 assignment:
   'store' 'in' ID                  #AssignmentDefault
   | 'store' 'in' ID ':' TYPE       #AssignmentDeclare
   ;
 
-
 // semantic expressions
 expr:
-    sign=('+'|'-') expr                                         #ExprUnary
-    | expr op=('*'|'/') expr                                    #ExprMulDiv
-    | expr op=('+'|'-') expr                                    #ExprPlusMinus
-    | STRING                                                    #ExprStr
-    | INT                                                       #ExprInt
-    | FLOAT                                                     #ExprFloat
-    | ID                                                        #ExprId
-    | '!' expr '!'                                              #ExprExecute
-    | TYPE '(' expr ')'                                         #ExprConvert
-    | '(' expr ')'                                              #ExprParens 
-    | expr '|' channel? expr                                    #ExprPipeExpr
-    | expr '|' channel? assignment                              #ExprPipeAssignment
-    | expr '|' channel? output                                  #ExprPipeOutput
-    | input ('|' output)                                        #ExprPipeInputOuput
-    | input                                                     #ExprPipeInputCast
-    | cast '|' assignment                                       #ExprPipeCast
-    | 'NL'                                                      #ExprNL
-  ;
-
-
+    sign=('+'|'-') expr                                   #ExprUnary
+    | expr op=('*'|'/') expr                              #ExprMulDiv
+    | expr op=('+'|'-') expr                              #ExprPlusMinus
+    | expr '|' channel? expr                              #ExprPipeExpr
+    | expr '|' channel? assignment                        #ExprPipeAssignment
+    | expr '|' channel? output                            #ExprPipeOutput
+    | STRING                                              #ExprStr
+    | INT                                                 #ExprInt
+    | FLOAT                                               #ExprFloat
+    | ID                                                  #ExprId
+    | '!' expr '!'                                        #ExprExecute
+    | TYPE '(' expr ')'                                   #ExprConvert
+    | '(' expr ')'                                        #ExprParens
+    | input ('|' output)                                  #ExprPipeInputOuput
+    | input                                               #ExprPipeInputCast
+    | cast '|' assignment                                 #ExprPipeCast
+    | 'NL'                                                #ExprNL
+    ;
+    
 // pipe expressions
 channel:
     '$' | '|' | '&' | '?'
@@ -58,7 +54,6 @@ input:
 cast: 
     TYPE '(' expr ')'
   ;
-
 
 // data types
 TYPE: TEXT | INTEGER | REAL | PROGRAM;
