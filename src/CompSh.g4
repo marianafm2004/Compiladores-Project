@@ -14,6 +14,7 @@ declaration:
 assignment:
   'store' 'in' ID                  #AssignmentDefault
   | 'store' 'in' ID ':' TYPE       #AssignmentDeclare
+  | ID '=' expr                    #AssignmentExpr
   ;
 
 // semantic expressions
@@ -35,25 +36,35 @@ expr:
     | input                                               #ExprPipeInputCast
     | cast '|' assignment                                 #ExprPipeCast
     | 'NL'                                                #ExprNL
+    | expr '|' output          	                          #PipeSimples    
+    | program_expr '|' channel? output                    #PipePrograma 
+    ;
+    
+// Expressões que resultam em programas (para pipes)
+program_expr:
+    '!' expr '!'                                        #ProgramCreation
+    | ID                                                #ProgramVariable
     ;
     
 // pipe expressions
 channel:
-    '$' | '|' | '&' | '?'
-  ;
+    '|'    #StdoutChannel  
+    | '&'   #StderrChannel 
+    | '?'   #ExitChannel    
+    ;
 
 output:
-    'stdout'
-    | 'stderr'
-  ;
+    'stdout'    #Stdout
+    | 'stderr'  #Stderr
+    ;
 
 input:
-    'stdin' STRING
-  ;
+    'stdin' STRING  #Stdin
+    ;
 
 cast: 
-    TYPE '(' expr ')'
-  ;
+    TYPE '(' expr ')'  #TypeCast
+    ;
 
 // data types
 TYPE: TEXT | INTEGER | REAL | PROGRAM;

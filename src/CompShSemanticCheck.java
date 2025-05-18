@@ -1,294 +1,357 @@
-import org.antlr.v4.runtime.*;
-import org.antlr.v4.runtime.tree.*;
+import org.antlr.v4.runtime.tree.ParseTree;
+import org.antlr.v4.runtime.tree.ParseTreeProperty;
+import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.tree.TerminalNode;
 import java.util.HashMap;
 import java.util.Map;
 
-public class CompShSemanticCheck extends CompShBaseVisitor<Value> {
-    private Map<String, Value> symbolTable = new HashMap<>();
+public class CompShSemanticCheck extends CompShBaseVisitor<Void> {
+    private final ParseTreeProperty<String> types = new ParseTreeProperty<>();
+    private final Map<String, String> symbolTable = new HashMap<>();
     private boolean hasErrors = false;
-    
-    @Override
-    public Value visitProgram(CompShParser.ProgramContext ctx) {
-        // Visita todas as declarações primeiro
-        for (CompShParser.StatContext stat : ctx.stat()) {
-            if (stat.getChild(0) instanceof CompShParser.DeclarationContext) {
-                visitDeclaration((CompShParser.DeclarationContext) stat.getChild(0));
-            }
-        }
-        
-        // Depois visita o resto
-        for (CompShParser.StatContext stat : ctx.stat()) {
-            if (!(stat.getChild(0) instanceof CompShParser.DeclarationContext)) {
-                visit(stat);
-            }
-        }
-        return null;
-    }
-    
-    @Override
-    public Value visitDeclaration(CompShParser.DeclarationContext ctx) {
-        String varName = ctx.ID().getText();
-        String type = ctx.TYPE().getText().toLowerCase();
-        
-        if (symbolTable.containsKey(varName)) {
-            error(ctx.ID().getSymbol(), "Variável '" + varName + "' já declarada");
-            return null;
-        }
-        
-        symbolTable.put(varName, new Value(type, null));
-        return null;
-    }
-    
-    @Override
-    public Value visitAssignmentDefault(CompShParser.AssignmentDefaultContext ctx) {
-        String varName = ctx.ID().getText();
-        
-        if (!symbolTable.containsKey(varName)) {
-            error(ctx.ID().getSymbol(), "Variável '" + varName + "' não declarada");
-            return null;
-        }
-        
-        return null;
-    }
-    
-    @Override
-    public Value visitAssignmentDeclare(CompShParser.AssignmentDeclareContext ctx) {
-        String varName = ctx.ID().getText();
-        String type = ctx.TYPE().getText().toLowerCase();
-        
-        if (symbolTable.containsKey(varName)) {
-            error(ctx.ID().getSymbol(), "Variável '" + varName + "' já declarada");
-            return null;
-        }
-        
-        symbolTable.put(varName, new Value(type, null));
-        return null;
-    }
-    
-    @Override
-    public Value visitExprUnary(CompShParser.ExprUnaryContext ctx) {
-        Value exprValue = visit(ctx.expr());
-        
-        if (!exprValue.isNumeric()) {
-            error(ctx.sign, "Operador unário aplicado a tipo não numérico");
-            return null;
-        }
-        
-        return exprValue;
-    }
-    
-    @Override
-    public Value visitExprMulDiv(CompShParser.ExprMulDivContext ctx) {
-        Value left = visit(ctx.expr(0));
-        Value right = visit(ctx.expr(1));
-        
-        if (!left.isNumeric()) {
-            error(ctx.op, "Operando esquerdo deve ser numérico");
-            return null;
-        }
-        
-        if (!right.isNumeric()) {
-            error(ctx.op, "Operando direito deve ser numérico");
-            return null;
-        }
-        
-        // Se algum for real, o resultado é real
-        String resultType = (left.type.equals("real") || right.type.equals("real")) ? "real" : "integer";
-        return new Value(resultType, null);
-    }
-    
-    
-    @Override
-    public Value visitExprPlusMinus(CompShParser.ExprPlusMinusContext ctx) {
-        Value left = visit(ctx.expr(0));
-        Value right = visit(ctx.expr(1));
 
-
-        if (left == null) {
-            error(ctx.expr(0).start, "Expressão inválida no lado esquerdo da operação");
-            return null;
-        }
-        if (right == null) {
-            error(ctx.expr(1).start, "Expressão inválida no lado direito da operação");
-            return null;
-        }
-        
-        // Verificação explícita para operações com programas
-        if (left.isProgram() || right.isProgram()) {
-            error(ctx.op, "Não é possível realizar operações com programas");
-            return null;
-        }
-    
-        String op = ctx.op.getText();
-    
-        // Caso válido: concatenação de strings
-        if (op.equals("+") && left.isText() && right.isText()) {
-            return new Value("text", null);
-        }
-    
-        // Caso inválido: mistura de tipos
-        if ((left.isText() && !right.isText()) || (!left.isText() && right.isText())) {
-            error(ctx.op, "Operação inválida entre " + left.getTypeName() + " e " + right.getTypeName());
-            return null;
-        }
-    
-        // Verificação para operadores numéricos
-        if (!left.isNumeric() || !right.isNumeric()) {
-            error(ctx.op, "Operandos devem ser ambos numéricos");
-            return null;
-        }
-    
-        return new Value(left.type.equals("real") || right.type.equals("real") ? "real" : "integer", null);
-    }
-    
-    
-    
-    @Override
-    public Value visitExprExecute(CompShParser.ExprExecuteContext ctx) {
-        Value expr = visit(ctx.expr());
-
-        if (expr == null) return null;
-
-        if (!expr.isText() && !expr.isProgram()) {
-            error(ctx.expr().start, "Só é possível executar expressões do tipo 'text' ou 'program'");
-            return null;
-        }
-
-        return new Value("program", null);
-    }
-
-    @Override
-    public Value visitExprStr(CompShParser.ExprStrContext ctx) {
-        return new Value("text", ctx.STRING().getText());
-    }
-
-    @Override
-    public Value visitExprInt(CompShParser.ExprIntContext ctx) {
-        return new Value("integer", Integer.parseInt(ctx.INT().getText()));
-    }
-
-    @Override
-    public Value visitExprFloat(CompShParser.ExprFloatContext ctx) {
-        return new Value("real", Float.parseFloat(ctx.FLOAT().getText()));
-    }
-
-    @Override
-    public Value visitExprConvert(CompShParser.ExprConvertContext ctx) {
-        Value expr = visit(ctx.expr());
-        if (expr == null) return null;
-
-        String targetType = ctx.TYPE().getText().toLowerCase();
-        String sourceType = expr.type;
-
-        if (targetType.equals("integer")) {
-            if (!sourceType.equals("text") && !sourceType.equals("real")) {
-                error(ctx.TYPE().getSymbol(), "Não é possível converter de " + sourceType + " para integer");
-                return null;
-            }
-        } else if (targetType.equals("real")) {
-            if (!sourceType.equals("text") && !sourceType.equals("integer")) {
-                error(ctx.TYPE().getSymbol(), "Não é possível converter de " + sourceType + " para real");
-                return null;
-            }
-        } else if (targetType.equals("text")) {
-            return new Value("text", null);
-        } else if (targetType.equals("program")) {
-            error(ctx.TYPE().getSymbol(), "Não é possível converter para program");
-            return null;
-        }
-
-        return new Value(targetType, null);
-    }
-
-    @Override
-    public Value visitExprPipeExpr(CompShParser.ExprPipeExprContext ctx) {
-        Value left = visit(ctx.expr(0));
-        Value right = visit(ctx.expr(1));
-    
-        if (left == null || right == null) return null;
-    
-        if (!left.isProgram()) {
-            error(ctx.expr(0).start, "Pipe só pode ser aplicado a expressões do tipo 'program' (esquerda)");
-            return null;
-        }
-    
-        // Verificação que o lado direito é uma expressão que ativa canal de entrada válido
-        if (!isInputActiveExpr(right)) {
-            error(ctx.expr(1).start, "Depois do pipe só podem aparecer expressões com canal de entrada ativo (stdin, stdout, stderr, ou variável atribuível)");
-            return null;
-        }
-    
-        return new Value("program", null);
-    }
-    
-
-    
-    @Override
-    public Value visitExprId(CompShParser.ExprIdContext ctx) {
-        String varName = ctx.ID().getText();
-        if (!symbolTable.containsKey(varName)) {
-            error(ctx.ID().getSymbol(), "Variável '" + varName + "' não declarada");
-            return null;
-        }
-        return symbolTable.get(varName);
-    }
-    
-
-    
-    private void error(Token token, String message) {
-        int line = token.getLine();
-        int column = token.getCharPositionInLine();
-        System.err.printf("Erro semântico na linha %d:%d - %s%n", line, column, message);
+    // Helper methods (mantidos os mesmos)
+    private void error(ParserRuleContext ctx, String message) {
+        System.err.println("Error at line " + ctx.start.getLine() + ": " + message);
         hasErrors = true;
     }
-    
+
+    private boolean isNumericType(String type) {
+        return type.equals("integer") || type.equals("real");
+    }
+
+    private boolean isTextType(String type) {
+        return type.equals("text");
+    }
+
+    private boolean isProgramType(String type) {
+        return type.equals("program");
+    }
+
+    // Override visitor methods for semantic checks
+    @Override
+    public Void visitDeclaration(CompShParser.DeclarationContext ctx) {
+        String id = ctx.ID().getText();
+        String type = ctx.TYPE().getText().toLowerCase();
+        
+        if (symbolTable.containsKey(id)) {
+            error(ctx, "Variable '" + id + "' already declared");
+        } else {
+            symbolTable.put(id, type);
+            types.put(ctx, type);
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitAssignmentDeclare(CompShParser.AssignmentDeclareContext ctx) {
+        String id = ctx.ID().getText();
+        String declaredType = ctx.TYPE().getText().toLowerCase();
+        
+        // Para AssignmentDeclare, apenas declaramos a variável sem atribuição de valor
+        if (symbolTable.containsKey(id)) {
+            error(ctx, "Variable '" + id + "' already declared");
+        } else {
+            symbolTable.put(id, declaredType);
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitAssignmentExpr(CompShParser.AssignmentExprContext ctx) {
+        String id = ctx.ID().getText();
+        visit(ctx.expr());
+        String exprType = types.get(ctx.expr());
+        
+        if (!symbolTable.containsKey(id)) {
+            error(ctx, "Variable '" + id + "' not declared");
+            return null;
+        }
+        
+        String varType = symbolTable.get(id);
+        
+        if (!varType.equals(exprType)) {
+            if (!(isNumericType(varType) && isNumericType(exprType))) {
+                error(ctx, "Type mismatch in assignment: cannot assign " + exprType + " to " + varType);
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprInt(CompShParser.ExprIntContext ctx) {
+        types.put(ctx, "integer");
+        return null;
+    }
+
+    @Override
+    public Void visitExprFloat(CompShParser.ExprFloatContext ctx) {
+        types.put(ctx, "real");
+        return null;
+    }
+
+    @Override
+    public Void visitExprStr(CompShParser.ExprStrContext ctx) {
+        types.put(ctx, "text");
+        return null;
+    }
+
+    @Override
+    public Void visitExprId(CompShParser.ExprIdContext ctx) {
+        String id = ctx.ID().getText();
+        
+        if (!symbolTable.containsKey(id)) {
+            error(ctx, "Variable '" + id + "' not declared");
+            types.put(ctx, "error");
+        } else {
+            types.put(ctx, symbolTable.get(id));
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprUnary(CompShParser.ExprUnaryContext ctx) {
+        visit(ctx.expr());
+        String exprType = types.get(ctx.expr());
+        
+        if (!isNumericType(exprType)) {
+            error(ctx, "Unary operator '" + ctx.sign.getText() + "' requires numeric operand");
+            types.put(ctx, "error");
+        } else {
+            types.put(ctx, exprType);
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprMulDiv(CompShParser.ExprMulDivContext ctx) {
+        visit(ctx.expr(0));
+        visit(ctx.expr(1));
+        String leftType = types.get(ctx.expr(0));
+        String rightType = types.get(ctx.expr(1));
+        
+        if (!isNumericType(leftType) || !isNumericType(rightType)) {
+            error(ctx, "Operator '" + ctx.op.getText() + "' requires numeric operands");
+            types.put(ctx, "error");
+        } else {
+            // If either is real, result is real
+            types.put(ctx, leftType.equals("real") || rightType.equals("real") ? "real" : "integer");
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprPlusMinus(CompShParser.ExprPlusMinusContext ctx) {
+        visit(ctx.expr(0));
+        visit(ctx.expr(1));
+        String leftType = types.get(ctx.expr(0));
+        String rightType = types.get(ctx.expr(1));
+
+        if (isProgramType(leftType) || isProgramType(rightType)) {
+            error(ctx, "Cannot perform arithmetic operations with program type");
+            types.put(ctx, "error");
+            return null;
+        }
+            
+        if (leftType.equals("text") || rightType.equals("text")) {
+            // Only allow text concatenation with +
+            if (ctx.op.getText().equals("+") && (leftType.equals("text") || rightType.equals("text"))) {
+                types.put(ctx, "text");
+            } else {
+                error(ctx, "Operator '" + ctx.op.getText() + "' cannot be applied to text");
+                types.put(ctx, "error");
+            }
+        } else if (!isNumericType(leftType) || !isNumericType(rightType)) {
+            error(ctx, "Operator '" + ctx.op.getText() + "' requires numeric operands");
+            types.put(ctx, "error");
+        } else {
+            // If either is real, result is real
+            types.put(ctx, leftType.equals("real") || rightType.equals("real") ? "real" : "integer");
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprConvert(CompShParser.ExprConvertContext ctx) {
+        visit(ctx.expr());
+        String targetType = ctx.TYPE().getText().toLowerCase();
+        String sourceType = types.get(ctx.expr());
+        
+        // Check valid type conversions
+        if (targetType.equals("integer")) {
+            if (!sourceType.equals("text") && !sourceType.equals("real") && !sourceType.equals("integer")) {
+                error(ctx, "Cannot convert from " + sourceType + " to integer");
+            }
+        } else if (targetType.equals("real")) {
+            if (!sourceType.equals("text") && !sourceType.equals("real") && !sourceType.equals("integer")) {
+                error(ctx, "Cannot convert from " + sourceType + " to real");
+            }
+        } else if (targetType.equals("text")) {
+            // Can convert from anything to text
+        } else {
+            error(ctx, "Invalid target type for conversion: " + targetType);
+        }
+        
+        types.put(ctx, targetType);
+        return null;
+    }
+
+    @Override
+    public Void visitExprExecute(CompShParser.ExprExecuteContext ctx) {
+        visit(ctx.expr());
+        String exprType = types.get(ctx.expr());
+        
+        if (!exprType.equals("text")) {
+            error(ctx, "Program execution requires a text expression (command)");
+        }
+        
+        types.put(ctx, "program");
+        return null;
+    }
+
+    @Override
+    public Void visitExprPipeExpr(CompShParser.ExprPipeExprContext ctx) {
+        visit(ctx.expr(0));
+        visit(ctx.expr(1));
+        String leftType = types.get(ctx.expr(0));
+        String channel = ctx.channel() != null ? ctx.channel().getText() : null;
+        String rightType = types.get(ctx.expr(1));
+        
+        checkPipeSemantics(ctx, leftType, channel, rightType);
+        return null;
+    }
+
+    @Override
+    public Void visitExprPipeAssignment(CompShParser.ExprPipeAssignmentContext ctx) {
+        visit(ctx.expr());
+        String leftType = types.get(ctx.expr());
+        String channel = ctx.channel() != null ? ctx.channel().getText() : null;
+        
+        // For assignment, we need to check if the left side is compatible with the channel
+        if (channel != null) {
+            if (isProgramType(leftType)) {
+                // Valid program channels: | (stdout), & (stderr), ? (exit value)
+                if (!channel.equals("|") && !channel.equals("&") && !channel.equals("?")) {
+                    error(ctx, "Invalid channel '" + channel + "' for program type");
+                }
+            } else {
+                error(ctx, "Channel selection only allowed for program types");
+            }
+        } else {
+            // No channel - direct assignment
+            if (!leftType.equals("text") && !leftType.equals("integer") && !leftType.equals("real")) {
+                error(ctx, "Cannot assign from type " + leftType);
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprPipeOutput(CompShParser.ExprPipeOutputContext ctx) {
+        visit(ctx.expr());
+        String leftType = types.get(ctx.expr());
+        String output = ctx.output().getText();
+        
+        if (isProgramType(leftType)) {
+            // Programas podem ser piped diretamente para stdout/stderr
+            if (output.equals("stdout") || output.equals("stderr")) {
+                return null;  // Válido
+            }
+            error(ctx, "Program output must be to stdout or stderr");
+        } else if (!leftType.equals("text") && !leftType.equals("integer") && !leftType.equals("real")) {
+            error(ctx, "Cannot output type " + leftType);
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitPipePrograma(CompShParser.PipeProgramaContext ctx) {
+        visit(ctx.program_expr());
+        String leftType = types.get(ctx.program_expr());
+        String channel = ctx.channel() != null ? ctx.channel().getText() : null;
+        
+        if (!isProgramType(leftType)) {
+            error(ctx, "Pipe with channel selection requires program type on left side");
+            return null;
+        }
+        
+        if (channel == null) {
+            error(ctx, "Pipe with program requires channel selection");
+            return null;
+        }
+        
+        // Check valid channels for program type
+        if (!channel.equals("|") && !channel.equals("&") && !channel.equals("?")) {
+            error(ctx, "Invalid channel '" + channel + "' for program type");
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExprPipeInputOuput(CompShParser.ExprPipeInputOuputContext ctx) {
+        visit(ctx.input());
+        String inputType = types.get(ctx.input());
+        visit(ctx.output());
+        
+        if (!inputType.equals("text")) {
+            error(ctx, "Input expression must be of type text");
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitStdin(CompShParser.StdinContext ctx) {
+        types.put(ctx, "text");
+        return null;
+    }
+
+    @Override
+    public Void visitStdout(CompShParser.StdoutContext ctx) {
+        // Output nodes don't have a type themselves
+        return null;
+    }
+
+    @Override
+    public Void visitStderr(CompShParser.StderrContext ctx) {
+        // Output nodes don't have a type themselves
+        return null;
+    }
+
+    private void checkPipeSemantics(ParserRuleContext ctx, String leftType, String channel, String rightType) {
+        if (channel != null) {
+            // Verificação para pipes com canal explícito (|, &, ?)
+            if (isProgramType(leftType)) {
+                // Canais válidos para programas: stdout (|), stderr (&), exit value (?)
+                if (!channel.equals("|") && !channel.equals("&") && !channel.equals("?")) {
+                    error(ctx, "Invalid channel '" + channel + "' for program type");
+                }
+            } else {
+                error(ctx, "Channel selection only allowed for program types");
+            }
+        } else {
+            // Verificação para pipes sem canal explícito
+            if (isProgramType(leftType)) {
+                // Programas podem ser piped para:
+                // 1. stdout/stderr diretamente
+                // 2. Variáveis inteiras (para exit code)
+                String destination = ctx.getChild(2).getText();
+                if (destination.equals("stdout") || destination.equals("stderr")) {
+                    // Saída direta válida
+                    return;
+                } else if (symbolTable.containsKey(destination) && symbolTable.get(destination).equals("integer")) {
+                    // Pipe para variável inteira válido
+                    return;
+                }
+                error(ctx, "Program output must be piped to stdout, stderr or integer variables");
+            } else if (leftType.equals("text") && !rightType.equals("text")) {
+                error(ctx, "Cannot pipe text to non-text type");
+            } else if (isNumericType(leftType) && !isNumericType(rightType)) {
+                error(ctx, "Cannot pipe numeric to non-numeric type");
+            }
+        }
+    }
+
     public boolean hasErrors() {
         return hasErrors;
     }
-
-    private boolean isInputActiveExpr(Value val) {
- 
-        return val != null && (val.isProgram() || val.isText() || val.isNumeric());
-    }
-    
-    @Override
-    public Value visitInput(CompShParser.InputContext ctx) {
-        String inputChannel = ctx.getText(); // Vai ser algo como "stdin" "stdin" + texto
-
-        // Verifica que o canal é 'stdin'
-        if (!inputChannel.startsWith("stdin")) {
-            error(ctx.getStart(), "Leitura só pode ser feita a partir de 'stdin'");
-            return null;
-        }
-
-        return new Value("text", null);
-    }
-
-   
-    @Override
-    public Value visitExprPipeOutput(CompShParser.ExprPipeOutputContext ctx) {
-        Value left = visit(ctx.expr());
-        if (left == null) return null;
-    
-        if (!left.isProgram()) {
-            error(ctx.expr().start, "Pipe só pode ser aplicado a expressões do tipo 'program' (esquerda)");
-            return null;
-        }
-    
-        if (ctx.channel() == null) {
-            error(ctx.getStart(), "Canal de saída esperado");
-            return null;
-        }
-    
-        String canal = ctx.channel().getText();
-        if (!canal.equals("stdout") && !canal.equals("stderr")) {
-            error(ctx.channel().getStart(), "Canal de saída deve ser 'stdout' ou 'stderr'");
-            return null;
-        }
-    
-        return new Value("program", null);
-    }
-    
-
-
-} 
+}

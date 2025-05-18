@@ -100,6 +100,18 @@ public class CompShBaseListener implements CompShListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
+	@Override public void enterAssignmentExpr(CompShParser.AssignmentExprContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitAssignmentExpr(CompShParser.AssignmentExprContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
 	@Override public void enterExprPipeAssignment(CompShParser.ExprPipeAssignmentContext ctx) { }
 	/**
 	 * {@inheritDoc}
@@ -155,6 +167,30 @@ public class CompShBaseListener implements CompShListener {
 	 * <p>The default implementation does nothing.</p>
 	 */
 	@Override public void exitExprPipeCast(CompShParser.ExprPipeCastContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterExprFloat(CompShParser.ExprFloatContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitExprFloat(CompShParser.ExprFloatContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterPipePrograma(CompShParser.PipeProgramaContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitPipePrograma(CompShParser.PipeProgramaContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
@@ -232,6 +268,18 @@ public class CompShBaseListener implements CompShListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
+	@Override public void enterPipeSimples(CompShParser.PipeSimplesContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitPipeSimples(CompShParser.PipeSimplesContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
 	@Override public void enterExprUnary(CompShParser.ExprUnaryContext ctx) { }
 	/**
 	 * {@inheritDoc}
@@ -251,18 +299,6 @@ public class CompShBaseListener implements CompShListener {
 	 * <p>The default implementation does nothing.</p>
 	 */
 	@Override public void exitExprExecute(CompShParser.ExprExecuteContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void enterExprReal(CompShParser.ExprRealContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void exitExprReal(CompShParser.ExprRealContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
@@ -304,49 +340,109 @@ public class CompShBaseListener implements CompShListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterChannel(CompShParser.ChannelContext ctx) { }
+	@Override public void enterProgramCreation(CompShParser.ProgramCreationContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitChannel(CompShParser.ChannelContext ctx) { }
+	@Override public void exitProgramCreation(CompShParser.ProgramCreationContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterOutput(CompShParser.OutputContext ctx) { }
+	@Override public void enterProgramVariable(CompShParser.ProgramVariableContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitOutput(CompShParser.OutputContext ctx) { }
+	@Override public void exitProgramVariable(CompShParser.ProgramVariableContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterInput(CompShParser.InputContext ctx) { }
+	@Override public void enterStdoutChannel(CompShParser.StdoutChannelContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitInput(CompShParser.InputContext ctx) { }
+	@Override public void exitStdoutChannel(CompShParser.StdoutChannelContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterCast(CompShParser.CastContext ctx) { }
+	@Override public void enterStderrChannel(CompShParser.StderrChannelContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitCast(CompShParser.CastContext ctx) { }
+	@Override public void exitStderrChannel(CompShParser.StderrChannelContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterExitChannel(CompShParser.ExitChannelContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitExitChannel(CompShParser.ExitChannelContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterStdout(CompShParser.StdoutContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitStdout(CompShParser.StdoutContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterStderr(CompShParser.StderrContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitStderr(CompShParser.StderrContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterStdin(CompShParser.StdinContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitStdin(CompShParser.StdinContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterTypeCast(CompShParser.TypeCastContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitTypeCast(CompShParser.TypeCastContext ctx) { }
 
 	/**
 	 * {@inheritDoc}

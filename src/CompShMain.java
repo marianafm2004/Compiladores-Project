@@ -15,9 +15,10 @@ public class CompShMain {
             checker.visit(tree);
             
             if (checker.hasErrors()) {
-                System.err.println("Erros semânticos encontrados. Compilação abortada.");
+                System.err.println("Semantic errors found. Compilation aborted.");
                 return;
             }
+            System.out.println("Semantic analysis completed successfully - no errors found");
             
 
         } catch (IOException e) {

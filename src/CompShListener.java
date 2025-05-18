@@ -87,6 +87,18 @@ public interface CompShListener extends ParseTreeListener {
 	 */
 	void exitAssignmentDeclare(CompShParser.AssignmentDeclareContext ctx);
 	/**
+	 * Enter a parse tree produced by the {@code AssignmentExpr}
+	 * labeled alternative in {@link CompShParser#assignment}.
+	 * @param ctx the parse tree
+	 */
+	void enterAssignmentExpr(CompShParser.AssignmentExprContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code AssignmentExpr}
+	 * labeled alternative in {@link CompShParser#assignment}.
+	 * @param ctx the parse tree
+	 */
+	void exitAssignmentExpr(CompShParser.AssignmentExprContext ctx);
+	/**
 	 * Enter a parse tree produced by the {@code ExprPipeAssignment}
 	 * labeled alternative in {@link CompShParser#expr}.
 	 * @param ctx the parse tree
@@ -146,6 +158,30 @@ public interface CompShListener extends ParseTreeListener {
 	 * @param ctx the parse tree
 	 */
 	void exitExprPipeCast(CompShParser.ExprPipeCastContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code ExprFloat}
+	 * labeled alternative in {@link CompShParser#expr}.
+	 * @param ctx the parse tree
+	 */
+	void enterExprFloat(CompShParser.ExprFloatContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code ExprFloat}
+	 * labeled alternative in {@link CompShParser#expr}.
+	 * @param ctx the parse tree
+	 */
+	void exitExprFloat(CompShParser.ExprFloatContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code PipePrograma}
+	 * labeled alternative in {@link CompShParser#expr}.
+	 * @param ctx the parse tree
+	 */
+	void enterPipePrograma(CompShParser.PipeProgramaContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code PipePrograma}
+	 * labeled alternative in {@link CompShParser#expr}.
+	 * @param ctx the parse tree
+	 */
+	void exitPipePrograma(CompShParser.PipeProgramaContext ctx);
 	/**
 	 * Enter a parse tree produced by the {@code ExprPipeInputCast}
 	 * labeled alternative in {@link CompShParser#expr}.
@@ -219,6 +255,18 @@ public interface CompShListener extends ParseTreeListener {
 	 */
 	void exitExprPipeExpr(CompShParser.ExprPipeExprContext ctx);
 	/**
+	 * Enter a parse tree produced by the {@code PipeSimples}
+	 * labeled alternative in {@link CompShParser#expr}.
+	 * @param ctx the parse tree
+	 */
+	void enterPipeSimples(CompShParser.PipeSimplesContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code PipeSimples}
+	 * labeled alternative in {@link CompShParser#expr}.
+	 * @param ctx the parse tree
+	 */
+	void exitPipeSimples(CompShParser.PipeSimplesContext ctx);
+	/**
 	 * Enter a parse tree produced by the {@code ExprUnary}
 	 * labeled alternative in {@link CompShParser#expr}.
 	 * @param ctx the parse tree
@@ -242,18 +290,6 @@ public interface CompShListener extends ParseTreeListener {
 	 * @param ctx the parse tree
 	 */
 	void exitExprExecute(CompShParser.ExprExecuteContext ctx);
-	/**
-	 * Enter a parse tree produced by the {@code ExprReal}
-	 * labeled alternative in {@link CompShParser#expr}.
-	 * @param ctx the parse tree
-	 */
-	void enterExprReal(CompShParser.ExprRealContext ctx);
-	/**
-	 * Exit a parse tree produced by the {@code ExprReal}
-	 * labeled alternative in {@link CompShParser#expr}.
-	 * @param ctx the parse tree
-	 */
-	void exitExprReal(CompShParser.ExprRealContext ctx);
 	/**
 	 * Enter a parse tree produced by the {@code ExprNL}
 	 * labeled alternative in {@link CompShParser#expr}.
@@ -291,43 +327,111 @@ public interface CompShListener extends ParseTreeListener {
 	 */
 	void exitExprPlusMinus(CompShParser.ExprPlusMinusContext ctx);
 	/**
-	 * Enter a parse tree produced by {@link CompShParser#channel}.
+	 * Enter a parse tree produced by the {@code ProgramCreation}
+	 * labeled alternative in {@link CompShParser#program_expr}.
 	 * @param ctx the parse tree
 	 */
-	void enterChannel(CompShParser.ChannelContext ctx);
+	void enterProgramCreation(CompShParser.ProgramCreationContext ctx);
 	/**
-	 * Exit a parse tree produced by {@link CompShParser#channel}.
+	 * Exit a parse tree produced by the {@code ProgramCreation}
+	 * labeled alternative in {@link CompShParser#program_expr}.
 	 * @param ctx the parse tree
 	 */
-	void exitChannel(CompShParser.ChannelContext ctx);
+	void exitProgramCreation(CompShParser.ProgramCreationContext ctx);
 	/**
-	 * Enter a parse tree produced by {@link CompShParser#output}.
+	 * Enter a parse tree produced by the {@code ProgramVariable}
+	 * labeled alternative in {@link CompShParser#program_expr}.
 	 * @param ctx the parse tree
 	 */
-	void enterOutput(CompShParser.OutputContext ctx);
+	void enterProgramVariable(CompShParser.ProgramVariableContext ctx);
 	/**
-	 * Exit a parse tree produced by {@link CompShParser#output}.
+	 * Exit a parse tree produced by the {@code ProgramVariable}
+	 * labeled alternative in {@link CompShParser#program_expr}.
 	 * @param ctx the parse tree
 	 */
-	void exitOutput(CompShParser.OutputContext ctx);
+	void exitProgramVariable(CompShParser.ProgramVariableContext ctx);
 	/**
-	 * Enter a parse tree produced by {@link CompShParser#input}.
+	 * Enter a parse tree produced by the {@code StdoutChannel}
+	 * labeled alternative in {@link CompShParser#channel}.
 	 * @param ctx the parse tree
 	 */
-	void enterInput(CompShParser.InputContext ctx);
+	void enterStdoutChannel(CompShParser.StdoutChannelContext ctx);
 	/**
-	 * Exit a parse tree produced by {@link CompShParser#input}.
+	 * Exit a parse tree produced by the {@code StdoutChannel}
+	 * labeled alternative in {@link CompShParser#channel}.
 	 * @param ctx the parse tree
 	 */
-	void exitInput(CompShParser.InputContext ctx);
+	void exitStdoutChannel(CompShParser.StdoutChannelContext ctx);
 	/**
-	 * Enter a parse tree produced by {@link CompShParser#cast}.
+	 * Enter a parse tree produced by the {@code StderrChannel}
+	 * labeled alternative in {@link CompShParser#channel}.
 	 * @param ctx the parse tree
 	 */
-	void enterCast(CompShParser.CastContext ctx);
+	void enterStderrChannel(CompShParser.StderrChannelContext ctx);
 	/**
-	 * Exit a parse tree produced by {@link CompShParser#cast}.
+	 * Exit a parse tree produced by the {@code StderrChannel}
+	 * labeled alternative in {@link CompShParser#channel}.
 	 * @param ctx the parse tree
 	 */
-	void exitCast(CompShParser.CastContext ctx);
+	void exitStderrChannel(CompShParser.StderrChannelContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code ExitChannel}
+	 * labeled alternative in {@link CompShParser#channel}.
+	 * @param ctx the parse tree
+	 */
+	void enterExitChannel(CompShParser.ExitChannelContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code ExitChannel}
+	 * labeled alternative in {@link CompShParser#channel}.
+	 * @param ctx the parse tree
+	 */
+	void exitExitChannel(CompShParser.ExitChannelContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code Stdout}
+	 * labeled alternative in {@link CompShParser#output}.
+	 * @param ctx the parse tree
+	 */
+	void enterStdout(CompShParser.StdoutContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code Stdout}
+	 * labeled alternative in {@link CompShParser#output}.
+	 * @param ctx the parse tree
+	 */
+	void exitStdout(CompShParser.StdoutContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code Stderr}
+	 * labeled alternative in {@link CompShParser#output}.
+	 * @param ctx the parse tree
+	 */
+	void enterStderr(CompShParser.StderrContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code Stderr}
+	 * labeled alternative in {@link CompShParser#output}.
+	 * @param ctx the parse tree
+	 */
+	void exitStderr(CompShParser.StderrContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code Stdin}
+	 * labeled alternative in {@link CompShParser#input}.
+	 * @param ctx the parse tree
+	 */
+	void enterStdin(CompShParser.StdinContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code Stdin}
+	 * labeled alternative in {@link CompShParser#input}.
+	 * @param ctx the parse tree
+	 */
+	void exitStdin(CompShParser.StdinContext ctx);
+	/**
+	 * Enter a parse tree produced by the {@code TypeCast}
+	 * labeled alternative in {@link CompShParser#cast}.
+	 * @param ctx the parse tree
+	 */
+	void enterTypeCast(CompShParser.TypeCastContext ctx);
+	/**
+	 * Exit a parse tree produced by the {@code TypeCast}
+	 * labeled alternative in {@link CompShParser#cast}.
+	 * @param ctx the parse tree
+	 */
+	void exitTypeCast(CompShParser.TypeCastContext ctx);
 }
