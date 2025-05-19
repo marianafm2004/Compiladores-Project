@@ -30,7 +30,7 @@ expr:
     | FLOAT                                               #ExprFloat
     | ID                                                  #ExprId
     | '!' expr '!'                                        #ExprExecute
-    | TYPE '(' expr ')'                                   #ExprConvert
+    | TYPE '(' expr ')'                                   #ExprConvert    COMEÇAR AQUI
     | '(' expr ')'                                        #ExprParens
     | input ('|' output)                                  #ExprPipeInputOuput
     | input                                               #ExprPipeInputCast
@@ -48,7 +48,8 @@ program_expr:
     
 // pipe expressions
 channel:
-    '|'    #StdoutChannel  
+      '$'   #DollarChannel
+    |'|'    #StdoutChannel  
     | '&'   #StderrChannel 
     | '?'   #ExitChannel    
     ;

@@ -14,14 +14,25 @@ decl(type,var,value) ::= <<
 <type> <var><if(value)> = <value><endif>;
 >>
 
+
+// !"ls"!
+
 bangExpression(exprText) ::= <<
 <exprText>;
 >>
+
+
+
+// tipos de dados
 
 exprStr(value) ::= << <value> >>
 exprInt(value) ::= << <value> >>
 exprFloat(value) ::= << <value> >>
 exprId(name) ::= << <name> >>
+
+
+
+// expressões aritméticas
 
 exprUnary(signal, value) ::= << <signal> <value> >>
 exprMulDiv(value1, op, value2) ::= << <value1> <op> <value2> >>
@@ -29,10 +40,67 @@ exprPlusMinus(value1, op, value2) ::= << <value1> <op> <value2> >>
 
 exprParens(value) ::= << <value> >>
 
+
+
+// operador pipe
+
 exprPipeExpr(expr1, pipe, channel, expr2) ::= <<
-<expr1> <pipe> <if(channel)> <expr2>
+<expr1> <pipe> <if(channel)> <channel><endif> <expr2>
 >>
+
+ExprPipeAssignment(expr, pipe, channel, assignment) ::= <<
+<expr> <pipe> <if(channel)> <channel><endif> <assignment>
+>>
+
+ExprPipeAssignmentDefault(ID) ::= << store in <ID> >>
+ExprPipeAssignmentDeclare(ID, TYPE) ::= << store in <ID> : <TYPE> >>
+ExprPipeAssignmentExpr(ID, expr) ::= << <ID> = <expr> >>
  
+
+
+ 
+// output 
+
+ExprPipeOutput(expr, pipe, channel, output) ::= <<
+<expr> <pipe> <if(channel)> <channel><endif> <output>
+>>
+
+Stdout() ::= << stdout >>
+Stderr() ::= << stderr >>
+
+
+
+// input output
+
+ExprPipeInputOutput(input, pipe, output) ::= <<
+<input> <pipe> <output>
+>>
+
+Stdin() ::= << stdin >>
+
+
+
+// input cast
+ExprPipeInputCast(input) ::= << <input> >>
+
+
+
+// pipe cast
+ExprPipeCast(cast, pipe, assignment) ::= <<
+<cast> <pipe> <assignment>
+>>
+
+TypeCast(TYPE, expr) ::= <<
+<TYPE> <expr>
+>>
+
+
+
+// pipe simples
+PipeSimples(expr, pipe, output) ::= <<
+<expr> <pipe> <output>
+>>
+
 print(stat,value) ::= <<
 <if(stat)><stat; separator="\n"><endif>
 System.out.println(<value>);
