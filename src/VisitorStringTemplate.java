@@ -119,9 +119,23 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    }
    
    @Override public ST visitExprConvert(CompShParser.ExprConvertContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      String typeText = ctx.TYPE().getText();
+      ST expr = visit(ctx.expr());
+
+      if (typeText == null) {
+        System.err.println("Erro: TYPE é null em visitExprConvert");
+        return null;
+      } else if (expr == null) {
+         System.err.println("Erro: expr é null em visitExprConvert");
+         return null;
+      }
+
+      ST res = allTemplates.getInstanceOf("ExprConvert");
+
+      res.add("TYPE", typeText);
+      res.add("expr", expr);
+
+      return res;
    }
 
    @Override public ST visitExprParens(CompShParser.ExprParensContext ctx) {
@@ -169,9 +183,19 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    }
 
    @Override public ST visitPipePrograma(CompShParser.PipeProgramaContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      ST program_expr = visit(ctx.program_expr());
+      String pipe = "!";
+      String channel = ctx.channel() != null ? ctx.channel().getText() : "";
+      ST output = visit(ctx.output());
+
+      ST res = allTemplates.getInstanceOf("PipePrograma");
+
+      res.add("program_expr", program_expr.render());
+      res.add("pipe", pipe);
+      res.add("channel", channel);
+      res.add("output", output.render());
+
+      return res;
    }
 
    @Override public ST visitExprPipeInputCast(CompShParser.ExprPipeInputCastContext ctx) {
@@ -339,15 +363,25 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    }
 
    @Override public ST visitProgramCreation(CompShParser.ProgramCreationContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      String bang = "!";
+      ST expr = visit(ctx.expr());
+
+      ST res = allTemplates.getInstanceOf("ProgramCreation");
+
+      res.add("bang1", bang);
+      res.add("expr", expr.render());
+      res.add("bang2", bang);
+
+      return res;
    }
 
    @Override public ST visitProgramVariable(CompShParser.ProgramVariableContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      String idName = ctx.getText();
+      ST res = allTemplates.getInstanceOf("exprId");
+
+      res.add("name", idName);
+
+      return res;
    }
 
 

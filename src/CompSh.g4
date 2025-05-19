@@ -30,7 +30,7 @@ expr:
     | FLOAT                                               #ExprFloat
     | ID                                                  #ExprId
     | '!' expr '!'                                        #ExprExecute
-    | TYPE '(' expr ')'                                   #ExprConvert    COMEÇAR AQUI
+    | TYPE '(' expr ')'                                   #ExprConvert
     | '(' expr ')'                                        #ExprParens
     | input ('|' output)                                  #ExprPipeInputOuput
     | input                                               #ExprPipeInputCast

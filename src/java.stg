@@ -96,10 +96,30 @@ TypeCast(TYPE, expr) ::= <<
 
 
 
+// converter tipo de dados
+ExprConvert(TYPE, expr) ::= <<
+<TYPE> <expr>
+>>
+
+
+
 // pipe simples
 PipeSimples(expr, pipe, output) ::= <<
 <expr> <pipe> <output>
 >>
+
+
+
+// pipe programa
+PipePrograma(program_expr, pipe, channel, output) ::= <<
+<program_expr> <pipe> <if(channel)> <channel><endif> <output>
+>>
+
+ProgramCreation(bang1, expr, bang2) ::= <<
+<bang1> <expr> <bang2>
+>>
+
+ProgramVariable(name) ::= << <name> >>
 
 print(stat,value) ::= <<
 <if(stat)><stat; separator="\n"><endif>
