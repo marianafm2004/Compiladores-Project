@@ -1,0 +1,39 @@
+main(name,stat) ::= <<
+public class <name> {
+   public static void main(String[] args) {
+      <stats(stat)>
+   }
+}
+>>
+
+stats(stat) ::= <<
+<if(stat)><stat;separator="\n"><endif>
+>>
+
+decl(type,var,value) ::= <<
+<type> <var><if(value)> = <value><endif>;
+>>
+
+bangExpression(exprText) ::= <<
+<exprText>;
+>>
+
+exprStr(value) ::= << <value> >>
+exprInt(value) ::= << <value> >>
+exprFloat(value) ::= << <value> >>
+exprId(name) ::= << <name> >>
+
+exprUnary(signal, value) ::= << <signal> <value> >>
+exprMulDiv(value1, op, value2) ::= << <value1> <op> <value2> >>
+exprPlusMinus(value1, op, value2) ::= << <value1> <op> <value2> >>
+
+exprParens(value) ::= << <value> >>
+
+exprPipeExpr(expr1, pipe, channel, expr2) ::= <<
+<expr1> <pipe> <if(channel)> <expr2>
+>>
+ 
+print(stat,value) ::= <<
+<if(stat)><stat; separator="\n"><endif>
+System.out.println(<value>);
+>>

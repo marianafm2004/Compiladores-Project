@@ -11,6 +11,21 @@ public class CompShMain {
             CompShParser parser = new CompShParser(tokens);
             ParseTree tree = parser.program();
 
+            if (parser.getNumberOfSyntaxErrors() == 0) {
+                // print LISP-style tree:
+                // System.out.println(tree.toStringTree(parser));
+                
+                //CompShSemanticCheck visitor0 = new CompShSemanticCheck();
+                //visitor0.visit(tree);
+    
+                //CompShExecutor executor = new CompShExecutor();
+                //executor.visit(tree);
+    
+                VisitorStringTemplate visitor1 = new VisitorStringTemplate();
+                ST program = visitor1.visit(tree);
+                System.out.println(program.render());
+             }
+
             CompShSemanticCheck checker = new CompShSemanticCheck();
             checker.visit(tree);
             
