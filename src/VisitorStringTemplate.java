@@ -33,15 +33,33 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    }
 
    @Override public ST visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      String id = ctx.declaration().ID().getText();
+      String type = ctx.declaration().TYPE().getText();
+
+      ST res = allTemplates.getInstanceOf("StatDeclaration");
+
+      res.add("ID", id);
+      res.add("TYPE", type);
+
+      return res;
    }
 
    @Override public ST visitStatAssignment(CompShParser.StatAssignmentContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      if (ctx.assignment() instanceof CompShParser.AssignmentDefaultContext) {
+         return visitAssignmentDefault((CompShParser.AssignmentDefaultContext) ctx.assignment());
+      }
+      
+      else if (ctx.assignment() instanceof CompShParser.AssignmentDeclareContext) {
+         return visitAssignmentDeclare((CompShParser.AssignmentDeclareContext) ctx.assignment());
+      }
+
+      else if (ctx.assignment() instanceof CompShParser.AssignmentExprContext) {
+         return visitAssignmentExpr((CompShParser.AssignmentExprContext) ctx.assignment());
+      }
+
+      return null;
    }
 
    @Override public ST visitStatExpr(CompShParser.StatExprContext ctx) {
@@ -184,7 +202,7 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
    @Override public ST visitPipePrograma(CompShParser.PipeProgramaContext ctx) {
       ST program_expr = visit(ctx.program_expr());
-      String pipe = "!";
+      String pipe = "|";
       String channel = ctx.channel() != null ? ctx.channel().getText() : "";
       ST output = visit(ctx.output());
 
@@ -241,7 +259,7 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
       ST res = allTemplates.getInstanceOf("ExprPipeOutput");
 
       res.add("expr", expr.render());
-      res.add("pipe", '!');
+      res.add("pipe", '|');
       res.add("channel", channel);
       res.add("output", output.render());
 
@@ -386,47 +404,44 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
 
    @Override public ST visitDollarChannel(CompShParser.DollarChannelContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      ST res = allTemplates.getInstanceOf("DollarChannel");
+      return res;
    }
 
    @Override public ST visitStdoutChannel(CompShParser.StdoutChannelContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      ST res = allTemplates.getInstanceOf("StdoutChannel");
+      return res;
    }
 
    @Override public ST visitStderrChannel(CompShParser.StderrChannelContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      ST res = allTemplates.getInstanceOf("StderrChannel");
+      return res;
    }
 
    @Override public ST visitExitChannel(CompShParser.ExitChannelContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      ST res = allTemplates.getInstanceOf("ExitChannel");
+      return res;
    }
 
    @Override public ST visitStdout(CompShParser.StdoutContext ctx) {
       
       ST res = allTemplates.getInstanceOf("Stdout");
-      
       return res;
    }
 
    @Override public ST visitStderr(CompShParser.StderrContext ctx) {
       
       ST res = allTemplates.getInstanceOf("Stderr");
-      
       return res;
    }
 
    @Override public ST visitStdin(CompShParser.StdinContext ctx) {
       
       ST res = allTemplates.getInstanceOf("Stdin");
-      
       return res;
    }
 
