@@ -8,7 +8,6 @@ import org.stringtemplate.v4.STGroupFile;
 @SuppressWarnings("CheckReturnValue")
 public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
-
    private STGroup allTemplates = new STGroupFile("java.stg");
 
    private int varCount = 0;
@@ -349,9 +348,9 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    }
 
    @Override public ST visitExprNL(CompShParser.ExprNLContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+      
+      ST res = allTemplates.getInstanceOf("ExprNL");
+      return res;
    }
 
    @Override public ST visitExprId(CompShParser.ExprIdContext ctx) {

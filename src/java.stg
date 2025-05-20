@@ -122,6 +122,8 @@ ProgramCreation(bang1, expr, bang2) ::= <<
 ProgramVariable(name) ::= << <name> >>
 
 
+ExprNL() ::= << NL >>
+
 
 // channels
 DollarChannel() ::= << $ >>
@@ -136,7 +138,6 @@ ExitChannel() ::= << ? >>
 StatDeclaration(ID, TYPE) ::= <<
 <ID> <TYPE>
 >>
-
 
 print(stat,value) ::= <<
 <if(stat)><stat; separator="\n"><endif>

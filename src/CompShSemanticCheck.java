@@ -176,6 +176,10 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Void> {
         visit(ctx.expr());
         String targetType = ctx.TYPE().getText().toLowerCase();
         String sourceType = types.get(ctx.expr());
+
+        if (sourceType == null) {
+            throw new RuntimeException("Tipo não encontrado para a expressão: " + ctx.expr().getText());
+        }
         
         // Check valid type conversions
         if (targetType.equals("integer")) {
@@ -296,6 +300,13 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Void> {
         if (!inputType.equals("text")) {
             error(ctx, "Input expression must be of type text");
         }
+        return null;
+    }
+
+    @Override
+    public Void visitExprPipeInputCast(CompShParser.ExprPipeInputCastContext ctx) {
+        visit(ctx.input()); // Garante que visitamos 'stdin "..."'
+        types.put(ctx, "text"); // O resultado de input é sempre texto
         return null;
     }
 
