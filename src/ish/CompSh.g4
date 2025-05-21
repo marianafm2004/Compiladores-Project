@@ -15,7 +15,7 @@ expr:
     sign=('+'|'-') expr                                   #ExprUnary
     | expr op=('*'|'/') expr                              #ExprMulDiv
     | expr op=('+'|'-') expr                              #ExprPlusMinus
-    | 'store' 'in'? ID (':' TYPE)?                        #ExprPipeAssignement
+    | 'store' 'in'? ID (':' TYPE)?                        #ExprAssignement
     |'stdout'                                             #ExprStdout
     | 'stderr'                                            #ExprStderr
     | STRING                                              #ExprStr
@@ -24,8 +24,7 @@ expr:
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!'                                        #ExprExecute
-    | TYPE '(' expr ')'                                   #ExprConvert
-    | '(' expr ')'                                        #ExprParens
+    | '(' expr ')'                                        #ExprParen
     | 'stdin' expr                                        #ExprStdin
     | 'NL'                                                #ExprNL  
     | expr '|' channel? expr                              #ExprPipe
