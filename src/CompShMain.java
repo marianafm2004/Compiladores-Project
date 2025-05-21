@@ -3,26 +3,33 @@ import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.*;
 
 public class CompShMain {
-    public static void main(String[] args) {
-        try {
-            CharStream input = CharStreams.fromStream(System.in);
-            CompShLexer lexer = new CompShLexer(input);
-            CommonTokenStream tokens = new CommonTokenStream(lexer);
-            CompShParser parser = new CompShParser(tokens);
-            ParseTree tree = parser.program();
-
-            CompShSemanticCheck checker = new CompShSemanticCheck();
-            checker.visit(tree);
-            
-            if (checker.hasErrors()) {
-                System.err.println("Semantic errors found. Compilation aborted.");
-                return;
-            }
-            System.out.println("Semantic analysis completed successfully - no errors found");
-            
-
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
+   public static void main(String[] args) {
+      try {
+         // create a CharStream that reads from standard input:
+         CharStream input = CharStreams.fromStream(System.in);
+         // create a lexer that feeds off of input CharStream:
+         CompShLexer lexer = new CompShLexer(input);
+         // create a buffer of tokens pulled from the lexer:
+         CommonTokenStream tokens = new CommonTokenStream(lexer);
+         // create a parser that feeds off the tokens buffer:
+         CompShParser parser = new CompShParser(tokens);
+         // replace error listener:
+         //parser.removeErrorListeners(); // remove ConsoleErrorListener
+         //parser.addErrorListener(new ErrorHandlingListener());
+         // begin parsing at program rule:
+         ParseTree tree = parser.program();
+         if (parser.getNumberOfSyntaxErrors() == 0) {
+            // print LISP-style tree:
+            // System.out.println(tree.toStringTree(parser));
+         }
+      }
+      catch(IOException e) {
+         e.printStackTrace();
+         System.exit(1);
+      }
+      catch(RecognitionException e) {
+         e.printStackTrace();
+         System.exit(1);
+      }
+   }
 }
