@@ -5,14 +5,19 @@ program: (stat ';'?)* EOF;
 stat
   : declaration                     #StatDeclaration
   | expr                            #StatExpr
+  | boolExpr                        #StatBoolExpr
+  | 'if' boolExpr 'then' (stat ';'?)* ('else' (stat ';'?)*)? 'end'   #StatIf
+  | LOOP (stat ';'?)* UNTIL boolExpr 'end'                           #StatLoopUntil
+  | LOOP WHILE boolExpr DO (stat ';'?)* 'end'                        #StatLoopWhile
+  | LOOP (stat ';'?)* WHILE boolExpr DO (stat ';'?)* 'end'           #StatLoopMiddle
   ;
 
 declaration:
-  ID ':' TYPE;
+  ID (',' ID)* ':' TYPE;
 
 // semantic expressions
-expr returns[String varName, Value var]:
-    sign=('+'|'-') expr                                   #ExprUnary
+expr returns[String varName, Value val]
+    : sign=('+'|'-') expr                                 #ExprUnary
     | expr op=('*'|'/') expr                              #ExprMulDiv
     | expr op=('+'|'-') expr                              #ExprPlusMinus
     | 'store' 'in'? ID (':' TYPE)?                        #ExprPipeAssignement
@@ -24,10 +29,13 @@ expr returns[String varName, Value var]:
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!'                                        #ExprExecute
+    | '!!' expr '!!'                                      #ExprExecuteIsh
     | '(' expr ')'                                        #ExprParens
     | 'stdin' expr                                        #ExprStdin
     | 'NL'                                                #ExprNL  
     | expr '|' channel? expr                              #ExprPipe
+    | 'true'					   	  #ExprBoolTrue
+    | 'false'						  #ExprBoolFalse
     ;
     
 // pipe expressions
@@ -38,13 +46,43 @@ channel:
     | '?'   #ExitChannel    
     ;
 
+boolExpr
+    : boolExpr '||' boolTerm           # OrExpr
+    | boolTerm                         # SingleBool
+    ;
+
+boolTerm
+    : boolTerm '&&' boolFactor         # AndExpr
+    | boolFactor                       # SingleTerm
+    ;
+
+boolFactor
+    : '!' boolFactor                   # NotExpr
+    | relExpr                          # BoolRelationalExpr
+    | '(' boolExpr ')'                 # ParenBool
+    ;
+
+relExpr
+    : expr relOp expr                  # RelationalExpr
+    ;
+
+relOp
+    : '==' | '!=' | '<' | '<=' | '>' | '>=' | '/='
+    ;
 
 // data types
-TYPE: TEXT | INTEGER | REAL | PROGRAM;
+TYPE: TEXT | INTEGER | REAL | PROGRAM | BOOLEAN;
 TEXT: 'text';
 INTEGER: 'integer';
 REAL: 'real';
 PROGRAM: 'program';
+BOOLEAN: 'boolean';
+
+// Loop keywords
+LOOP: 'loop';
+WHILE: 'while';
+UNTIL: 'until';
+DO: 'do';
 
 // identifier
 ID: LETTER (LETTER | DIGIT)*;
