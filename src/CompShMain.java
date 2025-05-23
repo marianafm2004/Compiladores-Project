@@ -5,11 +5,25 @@ import org.stringtemplate.v4.*;
 
 public class CompShMain {
     public static void main(String[] args) {
+        CompShSemanticCheck semanticVisitor = null;
+
         try {
             CharStream input = CharStreams.fromStream(System.in);
             CompShLexer lexer = new CompShLexer(input);
             CommonTokenStream tokens = new CommonTokenStream(lexer);
             CompShParser parser = new CompShParser(tokens);
+
+            parser.removeErrorListeners();
+            parser.addErrorListener(new BaseErrorListener() {
+                @Override
+                public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol,
+                                        int line, int charPositionInLine,
+                                        String msg, RecognitionException e) {
+                    System.err.println("Erro sintático na linha " + line + ":" + charPositionInLine + " - " + msg);
+                    System.exit(1);
+                }
+            });
+
             ParseTree tree = parser.program();
 
             if (parser.getNumberOfSyntaxErrors() == 0) {
@@ -27,18 +41,22 @@ public class CompShMain {
                 System.out.println(program.render());
              }
 
-            // CompShSemanticCheck checker = new CompShSemanticCheck();
-            // checker.visit(tree);
-            
-            // if (checker.hasErrors()) {
-            //     System.err.println("Semantic errors found. Compilation aborted.");
-            //     return;
-            // }
-            // System.out.println("Semantic analysis completed successfully - no errors found");
-            
+            semanticVisitor = new CompShSemanticCheck();
+            Type result = semanticVisitor.visit(tree);
+
+            if (result == Type.ERROR) {
+                System.err.println("O programa contém erros semânticos.");
+                semanticVisitor.getTypeSystem().dumpSymbolTable();
+                System.exit(1);
+            }
+
+            System.out.println("Análise semântica concluída com sucesso!");
 
         } catch (IOException e) {
-            e.printStackTrace();
+            System.err.println("Erro de I/O: " + e.getMessage());
+            if (semanticVisitor != null)
+                semanticVisitor.getTypeSystem().dumpSymbolTable();
+            System.exit(1);
         }
     }
 }
