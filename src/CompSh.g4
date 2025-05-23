@@ -11,7 +11,7 @@ declaration:
   ID ':' TYPE;
 
 // semantic expressions
-expr:
+expr returns[String varName, Value var]:
     sign=('+'|'-') expr                                   #ExprUnary
     | expr op=('*'|'/') expr                              #ExprMulDiv
     | expr op=('+'|'-') expr                              #ExprPlusMinus
@@ -24,7 +24,6 @@ expr:
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!'                                        #ExprExecute
-    | TYPE '(' expr ')'                                   #ExprConvert
     | '(' expr ')'                                        #ExprParens
     | 'stdin' expr                                        #ExprStdin
     | 'NL'                                                #ExprNL  

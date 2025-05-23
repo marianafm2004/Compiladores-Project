@@ -10,6 +10,7 @@ stats(stat) ::= <<
 <if(stat)><stat;separator="\n"><endif>
 >>
 
+
 decl(type,var,value) ::= <<
 <type> <var><if(value)> = <value><endif>;
 >>
@@ -25,8 +26,8 @@ bangExpression(exprText) ::= <<
 
 // tipos de dados
 
-exprStr(value) ::= << <value> >>
-exprInt(value) ::= << <value> >>
+exprStr(var, value) ::= << <var> <value> >>
+exprInt(var, value) ::= << <var> <value> >>
 exprFloat(value) ::= << <value> >>
 exprId(name) ::= << <name> >>
 
@@ -36,76 +37,37 @@ exprId(name) ::= << <name> >>
 
 exprUnary(signal, value) ::= << <signal> <value> >>
 exprMulDiv(value1, op, value2) ::= << <value1> <op> <value2> >>
-exprPlusMinus(value1, op, value2) ::= << <value1> <op> <value2> >>
+
+exprPlusMinus(stat, type, var, value1, op, value2) ::= << 
+<stats(stat)>
+<decl(type, var, [value1," ", op, " ", value2])>
+>>
 
 exprParens(value) ::= << <value> >>
 
 
-
 // operador pipe
 
-exprPipeExpr(expr1, pipe, channel, expr2) ::= <<
-<expr1> <pipe> <if(channel)> <channel><endif> <expr2>
+// exprPipeExpr(type, stat, var, expr1, pipe, channel, expr2) ::= <<
+// <expr1> <pipe> <if(channel)> <channel><endif> <expr2>
+// >>
+
+exprPipeExpr(type, var, expr1, pipe, channel, expr2) ::= <<
+<expr1>
+<type> <var> = <pipe><if(channel)> <channel><endif>;
+<expr2>
 >>
 
-ExprPipeAssignment(expr, pipe, channel, assignment) ::= <<
-<expr> <pipe> <if(channel)> <channel><endif> <assignment>
+pipeToStdout(leftExpr, value) ::= <<
+<leftExpr>
+String <var> = |;  // Esta linha pode ser removida se não for necessária
+System.out.println(<value>);  // Agora usando o valor correto
 >>
-
-ExprPipeAssignmentDefault(ID) ::= << store in <ID> >>
-ExprPipeAssignmentDeclare(ID, TYPE) ::= << store in <ID> : <TYPE> >>
-ExprPipeAssignmentExpr(ID, expr) ::= << <ID> = <expr> >>
  
-
-
- 
-// output 
-
-ExprPipeOutput(expr, pipe, channel, output) ::= <<
-<expr> <pipe> <if(channel)> <channel><endif> <output>
->>
-
-Stdout() ::= << stdout >>
-Stderr() ::= << stderr >>
-
-
-
-// input output
-
-ExprPipeInputOutput(input, pipe, output) ::= <<
-<input> <pipe> <output>
->>
-
-Stdin() ::= << stdin >>
-
-
-
-// input cast
-ExprPipeInputCast(input) ::= << <input> >>
-
-
-
-// pipe cast
-ExprPipeCast(cast, pipe, assignment) ::= <<
-<cast> <pipe> <assignment>
->>
-
-TypeCast(TYPE, expr) ::= <<
-<TYPE> <expr>
->>
-
-
 
 // converter tipo de dados
 ExprConvert(TYPE, expr) ::= <<
 <TYPE> <expr>
->>
-
-
-
-// pipe simples
-PipeSimples(expr, pipe, output) ::= <<
-<expr> <pipe> <output>
 >>
 
 
@@ -139,7 +101,14 @@ StatDeclaration(ID, TYPE) ::= <<
 <ID> <TYPE>
 >>
 
-print(stat,value) ::= <<
+
+// prints Stdout and Stderr
+printStdout(stat,value) ::= <<
 <if(stat)><stat; separator="\n"><endif>
 System.out.println(<value>);
+>>
+
+printStderr(stat,value) ::= <<
+<if(stat)><stat; separator="\n"><endif>
+System.err.println(<value>);
 >>
