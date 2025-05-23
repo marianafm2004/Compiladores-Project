@@ -4,27 +4,13 @@ import java.util.Scanner;
 
 import javax.management.RuntimeErrorException;
 
-public class ishVisitor extends CompShBaseVisitor<Value> {
+public class ishVisitor_prev extends CompShBaseVisitor<Value> {
 
    private final Map<String, Value> memory = new HashMap<>();
    private Value pipedValue = null;
 
    @Override
    public Value visitProgram(CompShParser.ProgramContext ctx) {
-      Value res = null;
-      return visitChildren(ctx);
-      // return res;
-   }
-
-   @Override
-   public Value visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
-      Value res = null;
-      return visitChildren(ctx);
-      // return res;
-   }
-
-   @Override
-   public Value visitStatAssignment(CompShParser.StatAssignmentContext ctx) {
       Value res = null;
       return visitChildren(ctx);
       // return res;
@@ -48,44 +34,37 @@ public class ishVisitor extends CompShBaseVisitor<Value> {
    }
 
    @Override
-   public Value visitAssignmentDefault(CompShParser.AssignmentDefaultContext ctx) {
-      String id = ctx.ID().getText();
-
-      if (this.pipedValue == null) {
-         throw new RuntimeException("Don't know where to store " + id);
-      }
-
-      memory.put(id, this.pipedValue);
-      return memory.get(id);
-   }
-
-   @Override
-   public Value visitAssignmentDeclare(CompShParser.AssignmentDeclareContext ctx) {
+   public Value visitExprAssignement(CompShParser.AssignmentDefaultContext ctx) {
       String id = ctx.ID().getText();
       String type = ctx.TYPE().getText();
 
-      if (this.pipedValue == null) {
-         throw new RuntimeException("Don't know where to store " + id);
+      if (type == null) {
+         // store in without declaration of new variable
+
+         if (this.pipedValue == null) {
+            throw new RuntimeException("Don't know where to store " + id);
+         }
+
+         // store in memory
+         memory.put(id, this.pipedValue);
+         return memory.get(id);
+      } else {
+         // store in with declaration of a new variable
+         if (this.pipedValue == null) {
+            throw new RuntimeException("Don't know where to store " + id);
+         }
+
+         // cast if needed
+         Value casted = this.pipedValue.convertTo(type);
+
+         // store in memory
+         memory.put(id, casted);
+         return casted;
       }
-
-      Value casted = this.pipedValue.convertTo(type);
-
-      memory.put(id, casted);
-      return casted;
    }
 
    @Override
-   public Value visitAssignmentExpr(CompShParser.AssignmentExprContext ctx) {
-      // just assign value to id in memory
-      String id = ctx.ID().getText();
-      Value val = visit(ctx.expr());
-
-      memory.put(id, val);
-      return val;
-   }
-
-   @Override
-   public Value visitExprPipeAssignment(CompShParser.ExprPipeAssignmentContext ctx) {
+   public Value visitExprAssignment(CompShParser.ExprPipeAssignmentContext ctx) {
 
       Value expr_val = visit(ctx.expr());
 
@@ -357,7 +336,7 @@ public class ishVisitor extends CompShBaseVisitor<Value> {
       if (parser.getNumberOfSyntaxErrors() == 0) {
          // print LISP-style tree:
          // System.out.println(tree.toStringTree(parser));
-         ishVisitor visitor0 = new ishVisitor();
+         ishVisitor_prev visitor0 = new ishVisitor_prev();
          visitor0.visit(tree);
       }
 

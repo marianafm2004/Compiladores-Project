@@ -21,7 +21,7 @@ public class CompShMain {
          if (parser.getNumberOfSyntaxErrors() == 0) {
             // print LISP-style tree:
             // System.out.println(tree.toStringTree(parser));
-            ishVisitor visitor0 = new ishVisitor();
+            ishInterpreter visitor0 = new ishInterpreter();
             visitor0.visit(tree);
          }
       } catch (IOException e) {

@@ -1,3 +1,4 @@
+// same as the main (compiled) language
 grammar CompSh;
 
 program: (stat ';'?)* EOF;
@@ -11,7 +12,7 @@ declaration:
   ID ':' TYPE;
 
 // semantic expressions
-expr:
+expr returns[String varName, Value val]:
     sign=('+'|'-') expr                                   #ExprUnary
     | expr op=('*'|'/') expr                              #ExprMulDiv
     | expr op=('+'|'-') expr                              #ExprPlusMinus
@@ -64,6 +65,3 @@ fragment LETTER: [a-zA-Z_];
 WS: [ \t\r\n]+ -> skip;
 LINE_COMMENT: '#' .*? '\n' -> skip;            // only one line comment
 COMMENT: '##' (COMMENT | .)*? '##' -> skip;    // multi-line comment
-
-// Todo
-// class programResult -- adicionar
