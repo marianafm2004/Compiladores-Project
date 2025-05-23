@@ -6,31 +6,49 @@ program: (stat ';'?)* EOF;
 stat
   : declaration                     #StatDeclaration
   | expr                            #StatExpr
+  | loop                            #StatLoop
+  | if                              #StatIf
   ;
 
+loop
+  : 'loop' 'while' expr 'do' (stat ';'?)* 'end'                          #LoopHead
+  | 'loop' (stat ';'?)* 'until' expr 'end'                               #LoopTail
+  | 'loop' (stat ';'?)* 'while' expr 'do' (stat ';'?)* 'end'             #loopMiddle
+  ;
+
+// if statement
+if: 'if' expr 'then' (stat ';'?)* ('else' (stat ';'?)*)? 'end';
+
 declaration:
-  ID ':' TYPE;
+  ID (',' ID)* ':' TYPE;
 
 // semantic expressions
-expr returns[String varName, Value val]:
-    sign=('+'|'-') expr                                   #ExprUnary
+expr returns[String varName, Value val]
+    : sign=('+'|'-'|'not') expr                           #ExprUnary
+    | '(' expr ')'                                        #ExprParens
     | expr op=('*'|'/') expr                              #ExprMulDiv
     | expr op=('+'|'-') expr                              #ExprPlusMinus
-    | 'store' 'in'? ID (':' TYPE)?                        #ExprAssignement
+    | expr op=('>'|'<'|'>='|'<=') expr                    #ExprRelational
+    | expr op=('='|'/=') expr                             #ExprRelational
+    | expr 'and' expr                                     #ExprAndOr
+    | expr 'or' expr                                      #ExprAndOr
+    | 'store' 'in'? ID (':' TYPE)?                        #ExprPipeAssignement
     |'stdout'                                             #ExprStdout
     | 'stderr'                                            #ExprStderr
     | STRING                                              #ExprStr
     | INT                                                 #ExprInt
     | FLOAT                                               #ExprFloat
+    | 'true'					   	                      #ExprBoolTrue
+    | 'false'						                      #ExprBoolFalse
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!'                                        #ExprExecute
-    | '(' expr ')'                                        #ExprParen
+    | '!!' expr '!!'                                      #ExprExecuteIsh
     | 'stdin' expr                                        #ExprStdin
     | 'NL'                                                #ExprNL  
     | expr '|' channel? expr                              #ExprPipe
     ;
-    
+
 // pipe expressions
 channel:
       '$'   #DollarChannel
@@ -39,13 +57,13 @@ channel:
     | '?'   #ExitChannel    
     ;
 
-
 // data types
-TYPE: TEXT | INTEGER | REAL | PROGRAM;
+TYPE: TEXT | INTEGER | REAL | PROGRAM | BOOLEAN;
 TEXT: 'text';
 INTEGER: 'integer';
 REAL: 'real';
 PROGRAM: 'program';
+BOOLEAN: 'boolean';
 
 // identifier
 ID: LETTER (LETTER | DIGIT)*;

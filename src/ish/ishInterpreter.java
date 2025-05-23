@@ -1,4 +1,5 @@
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 import java.io.IOException;
@@ -36,8 +37,7 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
    @Override
    public Value visitDeclaration(CompShParser.DeclarationContext ctx) {
-      // declare variable - add to memory
-      String id = ctx.ID().getText();
+      List<TerminalNode> ids = ctx.ID();
       String type = ctx.TYPE().getText();
       Value val;
 
@@ -55,15 +55,20 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
             val = new Program();
             break;
          default:
-            throw new RuntimeException("Unkown type: " + type);
+            throw new RuntimeException("Unknown type: " + type);
       }
 
-      this.memory.put(id, val);
+      // declare each variable in the list
+      for (TerminalNode idNode : ids) {
+         String id = idNode.getText();
+         this.memory.put(id, val);
+      }
+
       return null;
    }
 
    @Override
-   public Value visitExprParen(CompShParser.ExprParenContext ctx) {
+   public Value visitExprParens(CompShParser.ExprParensContext ctx) {
       return visit(ctx.expr());
    }
 
@@ -151,7 +156,7 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
    }
 
    @Override
-   public Value visitExprAssignement(CompShParser.ExprAssignementContext ctx) {
+   public Value visitExprPipeAssignement(CompShParser.ExprPipeAssignementContext ctx) {
       String id = ctx.ID().getText();
       Value valueToStore;
 
