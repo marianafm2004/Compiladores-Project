@@ -6,9 +6,12 @@ public class <name> {
 }
 >>
 
+
+
 stats(stat) ::= <<
 <if(stat)><stat;separator="\n"><endif>
 >>
+
 
 
 decl(type,var,value) ::= <<
@@ -16,47 +19,76 @@ decl(type,var,value) ::= <<
 >>
 
 
-// !"ls"!
 
-bangExpression(exprText) ::= <<
-<exprText>;
+statDeclaration(ID, TYPE) ::= <<
+<TYPE> <ID>;
+>>
+
+
+
+assign(var, value) ::= <<
+<var> = <value>;
+>>
+
+
+
+block(stat) ::= <<
+<stat; separator="\n">
+>>
+
+
+
+// !"ls"!
+bangExpression(stat, var, expr) ::= <<
+<if(stat)><stat><endif>
+Program <var> = new Program(<expr>);
 >>
 
 
 
 // tipos de dados
-
 exprStr(var, value) ::= << <var> <value> >>
 exprInt(var, value) ::= << <var> <value> >>
 exprFloat(value) ::= << <value> >>
-exprId(name) ::= << <name> >>
+exprId(id) ::= <<>>
 
 
 
-// expressões aritméticas
+// expressoes aritmeticas
+exprUnary(stat, type, var, signal, value) ::= << 
+<type> <var> = <signal> <value>;
+>>
 
-exprUnary(signal, value) ::= << <signal> <value> >>
-exprMulDiv(value1, op, value2) ::= << <value1> <op> <value2> >>
+
 
 exprPlusMinus(stat, type, var, value1, op, value2) ::= << 
 <stats(stat)>
 <decl(type, var, [value1," ", op, " ", value2])>
 >>
 
-exprParens(value) ::= << <value> >>
+
+
+exprMulDiv(stat, type, var, value1, op, value2) ::= <<
+<stats(stat)>
+<decl(type, var, [value1," ", op, " ", value2])>
+>>
+
+
+
+exprParen(expr) ::= << 
+<expr> 
+>>
+
 
 
 // operador pipe
-
-// exprPipeExpr(type, stat, var, expr1, pipe, channel, expr2) ::= <<
-// <expr1> <pipe> <if(channel)> <channel><endif> <expr2>
-// >>
-
 exprPipeExpr(type, var, expr1, pipe, channel, expr2) ::= <<
 <expr1>
 <type> <var> = <pipe><if(channel)> <channel><endif>;
 <expr2>
 >>
+
+
 
 pipeToStdout(leftExpr, value) ::= <<
 <leftExpr>
@@ -64,6 +96,23 @@ String <var> = |;  // Esta linha pode ser removida se não for necessária
 System.out.println(<value>);  // Agora usando o valor correto
 >>
  
+
+
+// pipe assignement
+pipeAssignDeclare(type, id, value, stat) ::= <<
+<if(stat)><stat><endif>
+<type> <id>;
+<id> = <value>;
+>>
+
+
+
+pipeAssignment(id, value, stat) ::= <<
+<if(stat)><stat><endif>
+<id> = <value>;
+>>
+
+
 
 // converter tipo de dados
 ExprConvert(TYPE, expr) ::= <<
@@ -77,28 +126,46 @@ PipePrograma(program_expr, pipe, channel, output) ::= <<
 <program_expr> <pipe> <if(channel)> <channel><endif> <output>
 >>
 
+
+
 ProgramCreation(bang1, expr, bang2) ::= <<
 <bang1> <expr> <bang2>
 >>
 
+
+
 ProgramVariable(name) ::= << <name> >>
 
 
-ExprNL() ::= << NL >>
+
+ExprCast(TYPE, expr, var, stat) ::= <<
+<if(stat)><stat><endif>
+<switch(TYPE)>
+<case "integer">int <var> = Integer.parseInt(<expr>);<break>
+<case "real">double <var> = Double.parseDouble(<expr>);<break>
+<case "text">String <var> = String.valueOf(<expr>);<break>
+<case "program">Program <var> = new Program(<expr>);<break>
+<default>Object <var> = <expr>;<break>
+<endswitch>
+>>
+
+ExprNL() ::= <<System.out.println(); >>
+
+
 
 
 // channels
-DollarChannel() ::= << $ >>
+DollarChannel(value) ::= << System.out.println(<value>); >>
 StdoutChannel() ::= << | >>
 StderrChannel() ::= << & >>
 ExitChannel() ::= << ? >>
 
 
 
-// stats
-
-StatDeclaration(ID, TYPE) ::= <<
-<ID> <TYPE>
+// stdin
+exprStdin(stat, program, value) ::= <<
+<if(stat)><stat><endif>
+<program>.setStdin(<value>);
 >>
 
 
