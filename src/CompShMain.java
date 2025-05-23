@@ -1,35 +1,62 @@
 import java.io.IOException;
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.*;
+import org.stringtemplate.v4.*;
 
 public class CompShMain {
-   public static void main(String[] args) {
-      try {
-         // create a CharStream that reads from standard input:
-         CharStream input = CharStreams.fromStream(System.in);
-         // create a lexer that feeds off of input CharStream:
-         CompShLexer lexer = new CompShLexer(input);
-         // create a buffer of tokens pulled from the lexer:
-         CommonTokenStream tokens = new CommonTokenStream(lexer);
-         // create a parser that feeds off the tokens buffer:
-         CompShParser parser = new CompShParser(tokens);
-         // replace error listener:
-         //parser.removeErrorListeners(); // remove ConsoleErrorListener
-         //parser.addErrorListener(new ErrorHandlingListener());
-         // begin parsing at program rule:
-         ParseTree tree = parser.program();
-         if (parser.getNumberOfSyntaxErrors() == 0) {
-            // print LISP-style tree:
-            // System.out.println(tree.toStringTree(parser));
-         }
-      }
-      catch(IOException e) {
-         e.printStackTrace();
-         System.exit(1);
-      }
-      catch(RecognitionException e) {
-         e.printStackTrace();
-         System.exit(1);
-      }
-   }
+    public static void main(String[] args) {
+        CompShSemanticCheck semanticVisitor = null;
+
+        try {
+            CharStream input = CharStreams.fromStream(System.in);
+            CompShLexer lexer = new CompShLexer(input);
+            CommonTokenStream tokens = new CommonTokenStream(lexer);
+            CompShParser parser = new CompShParser(tokens);
+
+            parser.removeErrorListeners();
+            parser.addErrorListener(new BaseErrorListener() {
+                @Override
+                public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol,
+                                        int line, int charPositionInLine,
+                                        String msg, RecognitionException e) {
+                    System.err.println("Erro sintático na linha " + line + ":" + charPositionInLine + " - " + msg);
+                    System.exit(1);
+                }
+            });
+
+            ParseTree tree = parser.program();
+
+            if (parser.getNumberOfSyntaxErrors() == 0) {
+                // print LISP-style tree:
+                // System.out.println(tree.toStringTree(parser));
+                
+                //CompShSemanticCheck visitor0 = new CompShSemanticCheck();
+                //visitor0.visit(tree);
+    
+                //CompShExecutor executor = new CompShExecutor();
+                //executor.visit(tree);
+    
+                VisitorStringTemplate visitor1 = new VisitorStringTemplate();
+                ST program = visitor1.visit(tree);
+                System.out.println(program.render());
+             }
+
+            semanticVisitor = new CompShSemanticCheck();
+            Type result = semanticVisitor.visit(tree);
+
+            if (result == Type.ERROR) {
+                System.err.println("O programa contém erros semânticos.");
+                semanticVisitor.getTypeSystem().dumpSymbolTable();
+                System.exit(1);
+            }
+
+            System.out.println("Análise semântica concluída com sucesso!");
+
+        } catch (IOException e) {
+            System.err.println("Erro de I/O: " + e.getMessage());
+            if (semanticVisitor != null)
+                semanticVisitor.getTypeSystem().dumpSymbolTable();
+            System.exit(1);
+        }
+    }
 }
