@@ -1,11 +1,24 @@
-main(name,stat) ::= <<
+main(name, stat, needsScanner) ::= <<
+<if(needsScanner)>
+import java.util.Scanner;
+<endif>
+
 public class <name> {
-   public static void main(String[] args) {
-      <stats(stat)>
-   }
+    public static void main(String[] args) {
+        <if(needsScanner)>
+        Scanner sc = new Scanner(System.in);
+        <endif>
+
+        <if(stat)>
+            <stat; separator="\n">
+        <endif>
+
+        <if(needsScanner)>
+        sc.close();
+        <endif>
+    }
 }
 >>
-
 
 
 stats(stat) ::= <<
@@ -24,13 +37,9 @@ statDeclaration(ID, TYPE) ::= <<
 <TYPE> <ID>;
 >>
 
-
-
 assign(var, value) ::= <<
 <var> = <value>;
 >>
-
-
 
 block(stat) ::= <<
 <stat; separator="\n">
@@ -39,11 +48,39 @@ block(stat) ::= <<
 
 
 // !"ls"!
-bangExpression(stat, var, expr) ::= <<
-<if(stat)><stat><endif>
-Program <var> = new Program(<expr>);
+exprExecute(commandCode, processVar, commandVar) ::= <<
+StringBuilder <processVar>_out = new StringBuilder();
+StringBuilder <processVar>_err = new StringBuilder();
+String <processVar>_exitCode = "-1";
+try {
+    Process proc = Runtime.getRuntime().exec(<commandVar>);
+    BufferedReader outReader = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+    BufferedReader errReader = new BufferedReader(new InputStreamReader(proc.getErrorStream()));
+
+    String line;
+    while ((line = outReader.readLine()) != null) {
+        <processVar>_out.append(line).append("\n");
+    }
+    while ((line = errReader.readLine()) != null) {
+        <processVar>_err.append(line).append("\n");
+    }
+    proc.waitFor();
+    <processVar>_exitCode = String.valueOf(proc.exitValue());
+} catch (Exception e) {
+    <processVar>_err.append("Erro ao executar comando: ").append(e.getMessage());
+}
+String <processVar>_stdout = <processVar>_out.toString().trim();
+String <processVar>_stderr = <processVar>_err.toString().trim();
+String <processVar>_exit = <processVar>_exitCode;
 >>
 
+
+
+
+// ficheiros.ish
+exprExecuteIsh(code) ::= <<
+<code>
+>>
 
 
 // tipos de dados
@@ -90,22 +127,12 @@ exprPipeExpr(type, var, expr1, pipe, channel, expr2) ::= <<
 
 
 
-pipeToStdout(leftExpr, value) ::= <<
-<leftExpr>
-String <var> = |;  // Esta linha pode ser removida se não for necessária
-System.out.println(<value>);  // Agora usando o valor correto
->>
- 
-
-
 // pipe assignement
 pipeAssignDeclare(type, id, value, stat) ::= <<
 <if(stat)><stat><endif>
 <type> <id>;
 <id> = <value>;
 >>
-
-
 
 pipeAssignment(id, value, stat) ::= <<
 <if(stat)><stat><endif>
@@ -128,45 +155,57 @@ PipePrograma(program_expr, pipe, channel, output) ::= <<
 
 
 
-ProgramCreation(bang1, expr, bang2) ::= <<
-<bang1> <expr> <bang2>
+// Diferentes formas de fazer Cast
+exprCastToInt(var, value) ::= <<
+int <var> = Integer.parseInt(<value>);
+>>
+
+exprCastToDouble(var, value) ::= <<
+double <var> = Double.parseDouble(<value>);
+>>
+
+exprCastToString(var, value) ::= <<
+String <var> = String.valueOf(<value>);
+>>
+
+exprTypeCast(type, var, value) ::= <<
+<type> <var> = (<type>) <value>;
 >>
 
 
-
-ProgramVariable(name) ::= << <name> >>
-
-
-
-ExprCast(TYPE, expr, var, stat) ::= <<
-<if(stat)><stat><endif>
-<switch(TYPE)>
-<case "integer">int <var> = Integer.parseInt(<expr>);<break>
-<case "real">double <var> = Double.parseDouble(<expr>);<break>
-<case "text">String <var> = String.valueOf(<expr>);<break>
-<case "program">Program <var> = new Program(<expr>);<break>
-<default>Object <var> = <expr>;<break>
-<endswitch>
->>
 
 ExprNL() ::= <<System.out.println(); >>
 
 
 
-
 // channels
-DollarChannel(value) ::= << System.out.println(<value>); >>
-StdoutChannel() ::= << | >>
-StderrChannel() ::= << & >>
-ExitChannel() ::= << ? >>
+DollarChannel(value) ::= <<
+System.out.println(<value>);
+>>
 
+StdoutChannel(value) ::= <<
+System.out.println(<value>);
+>>
+
+StderrChannel(value) ::= <<
+System.err.println(<value>);
+>>
+
+ExitChannel(value) ::= <<
+System.exit(Integer.parseInt(<value>));
+>>
 
 
 // stdin
-exprStdin(stat, program, value) ::= <<
-<if(stat)><stat><endif>
-<program>.setStdin(<value>);
+exprStdin(promptDecl, promptVar, inputVar, castCode, targetType, varName) ::= <<
+<promptDecl>
+System.out.print(<promptVar>);
+String <inputVar> = sc.nextLine();  
+<targetType> <varName> = <castCode>;
 >>
+
+
+
 
 
 // prints Stdout and Stderr
