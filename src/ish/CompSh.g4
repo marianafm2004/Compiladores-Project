@@ -11,13 +11,15 @@ stat
   ;
 
 loop
-  : 'loop' 'while' expr 'do' (stat ';'?)* 'end'                          #LoopHead
-  | 'loop' (stat ';'?)* 'until' expr 'end'                               #LoopTail
-  | 'loop' (stat ';'?)* 'while' expr 'do' (stat ';'?)* 'end'             #loopMiddle
+  : 'loop' 'while' expr 'do' (stat ';'?)* 'end'                                               #LoopHead
+  | 'loop' (stat ';'?)* 'until' expr 'end'                                                    #LoopTail
+  | 'loop' preStats=statBlock 'while' expr 'do' postStats=statBlock 'end'                     #loopMiddle
   ;
 
 // if statement
-if: 'if' expr 'then' (stat ';'?)* ('else' (stat ';'?)*)? 'end';
+if: 'if' expr 'then' preStats=statBlock ('else' postStats=statBlock)? 'end';
+
+statBlock: (stat ';'?)*;
 
 declaration:
   ID (',' ID)* ':' TYPE;
@@ -32,20 +34,25 @@ expr returns[String varName, Value val]
     | expr op=('='|'/=') expr                             #ExprRelational
     | expr 'and' expr                                     #ExprAndOr
     | expr 'or' expr                                      #ExprAndOr
+    | 'prefix' expr                                       #ExprPrefix
+    | 'suffix' expr                                       #ExprSuffix
+    | expr '/' expr                                       #ExprFilter
+    | '[' expr (',' expr)* ']'                            #ExprListLiteral
     | 'store' 'in'? ID (':' TYPE)?                        #ExprPipeAssignement
     |'stdout'                                             #ExprStdout
     | 'stderr'                                            #ExprStderr
     | STRING                                              #ExprStr
     | INT                                                 #ExprInt
     | FLOAT                                               #ExprFloat
-    | 'true'					   	                      #ExprBoolTrue
-    | 'false'						                      #ExprBoolFalse
+    | 'true'					   	  #ExprBoolTrue
+    | 'false'						  #ExprBoolFalse
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
-    | '!' expr '!'                                        #ExprExecute
+    | '!' expr '!' ('[' expr (',' expr)* ']')?            #ExprExecute
     | '!!' expr '!!'                                      #ExprExecuteIsh
     | 'stdin' expr                                        #ExprStdin
-    | 'NL'                                                #ExprNL  
+    | 'NL'                                                #ExprNL
+    | expr '^' channel                                    #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe
     ;
 
@@ -54,16 +61,19 @@ channel:
       '$'   #DollarChannel
     |'|'    #StdoutChannel  
     | '&'   #StderrChannel 
-    | '?'   #ExitChannel    
+    | '?'   #ExitChannel
+    | '*'   #AllChannels
+    | '-'   #NoChannel
     ;
 
 // data types
-TYPE: TEXT | INTEGER | REAL | PROGRAM | BOOLEAN;
+TYPE: TEXT | INTEGER | REAL | PROGRAM | BOOLEAN | LIST;
 TEXT: 'text';
 INTEGER: 'integer';
 REAL: 'real';
 PROGRAM: 'program';
 BOOLEAN: 'boolean';
+LIST: 'list';
 
 // identifier
 ID: LETTER (LETTER | DIGIT)*;

@@ -1,5 +1,5 @@
 public class TextValue extends Value {
-  private final String val;
+  private String val;
 
   public TextValue(String val) {
     super(Type.TEXT);

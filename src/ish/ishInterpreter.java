@@ -14,26 +14,148 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
    private final Map<String, Value> memory = new HashMap<>();
    private Value pipedValue = null;
 
+   // @Override public Value visitProgram(CompShParser.ProgramContext ctx) {
+   // Value res = null;
+   // return visitChildren(ctx);
+   // //return res;
+   // }
+
+   // @Override public Value
+   // visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
+   // Value res = null;
+   // return visitChildren(ctx);
+   // //return res;
+   // }
+
+   // @Override public Value visitStatExpr(CompShParser.StatExprContext ctx) {
+   // Value res = null;
+   // return visitChildren(ctx);
+   // //return res;
+   // }
+
    // @Override
-   // public Value visitProgram(CompShParser.ProgramContext ctx) {
+   // public Value visitStatLoop(CompShParser.StatLoopContext ctx) {
    // Value res = null;
    // return visitChildren(ctx);
    // // return res;
    // }
 
    // @Override
-   // public Value visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
+   // public Value visitStatIf(CompShParser.StatIfContext ctx) {
    // Value res = null;
    // return visitChildren(ctx);
    // // return res;
    // }
 
-   // @Override
-   // public Value visitStatExpr(CompShParser.StatExprContext ctx) {
-   // Value res = null;
-   // return visitChildren(ctx);
-   // // return res;
-   // }
+   @Override
+   public Value visitLoopHead(CompShParser.LoopHeadContext ctx) {
+      // execute a 'loop' 'while' expr 'do' (stat ';'?)* 'end'
+
+      Value condition = visit(ctx.expr());
+
+      if (!(condition instanceof BooleanValue)) {
+         throw new RuntimeException("Loop condition must be of type boolean");
+      }
+
+      while (((BooleanValue) condition).value()) {
+         for (CompShParser.StatContext statCtx : ctx.stat()) {
+            // visit each stat inside the loop
+            visit(statCtx);
+         }
+
+         // update condition
+         condition = visit(ctx.expr());
+
+         if (!(condition instanceof BooleanValue)) {
+            throw new RuntimeException("Loop condition must be of type boolean");
+         }
+      }
+
+      return null;
+   }
+
+   @Override
+   public Value visitLoopTail(CompShParser.LoopTailContext ctx) {
+      // execute a 'loop' (stat ';'?)* 'until' expr 'end'
+      Value condition;
+
+      // run at least once
+      do {
+         for (CompShParser.StatContext statCtx : ctx.stat()) {
+            // visit each stat inside the loop
+            visit(statCtx);
+         }
+
+         // evaluate condition
+         condition = visit(ctx.expr());
+         if (!(condition instanceof BooleanValue)) {
+            throw new RuntimeException("Loop condition must be of type boolean");
+         }
+      } while (!((BooleanValue) condition).value());
+
+      return null;
+   }
+
+   @Override
+   public Value visitLoopMiddle(CompShParser.LoopMiddleContext ctx) {
+      // execute a 'loop' (stat ';'?)* 'while' expr 'do' (stat ';'?)* 'end'
+      Value condition;
+
+      // execute first block of stats before while loop
+      for (CompShParser.StatContext statCtx : ctx.stat(0)) {
+         visit(statCtx);
+      }
+
+      // evaluate condition and loop through it
+      while (true) {
+         condition = visit(ctx.expr());
+
+         if (!(condition instanceof BooleanValue boolCond)) {
+            throw new RuntimeException("Loop condition must be of type boolean");
+         }
+
+         // if loop condition is false --break
+         if (!boolCond.value()) {
+            break;
+         }
+
+         // execute stats after do
+         for (CompShParser.StatContext statCtx : ctx.stat(1)) {
+            visit(statCtx);
+         }
+      }
+   }
+
+   @Override
+   public Value visitIf(CompShParser.IfContext ctx) {
+      // execute a 'if' expr 'then' (stat ';'?)* ('else' (stat ';'?)*)? 'end'
+
+      // evaluate if condtion
+      Value condition = visit(ctx.expr());
+      if (!(condition instanceof BooleanValue boolCond)) {
+         throw new RuntimeException("If condition must be of type boolean");
+      }
+
+      // check if there is an else statement
+      boolean hasElse = ctx.getText().contains("else");
+
+      // if the condition is true --execute first block if stats
+      if (boolCond.value()) {
+         for (CompShParser.StatContext statCtx : ctx.stat(0)) {
+            visit(statCtx);
+         }
+      } else {
+         if (hasElse) {
+            // execute second block of stats
+            for (CompShParser.StatContext statCtx : ctx.stat(1)) {
+               visit(statCtx);
+            }
+         }
+      }
+
+      return null;
+
+   }
 
    @Override
    public Value visitDeclaration(CompShParser.DeclarationContext ctx) {
@@ -68,14 +190,17 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
    }
 
    @Override
-   public Value visitExprParens(CompShParser.ExprParensContext ctx) {
-      return visit(ctx.expr());
+   public Value visitExprBoolFalse(CompShParser.ExprBoolFalseContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
    }
 
    @Override
-   public Value visitExprInt(CompShParser.ExprIntContext ctx) {
-      // return a new integer type
-      return new IntegerValue(Integer.parseInt(ctx.getText()));
+   public Value visitExprExecuteIsh(CompShParser.ExprExecuteIshContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
    }
 
    @Override
@@ -86,9 +211,13 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
    @Override
    public Value visitExprStderr(CompShParser.ExprStderrContext ctx) {
-      Value res = null;
-      return visitChildren(ctx);
-      // return res;
+      // print to stderr
+      if (this.pipedValue == null) {
+         throw new RuntimeException("Don't know what to print!");
+      }
+      // print actual value to stdout
+      System.err.print(this.pipedValue.value());
+      return null;
    }
 
    @Override
@@ -136,10 +265,10 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
    }
 
    @Override
-   public Value visitExprStr(CompShParser.ExprStrContext ctx) {
-      // return a new text type
-      String original = ctx.getText(); // contains ""
-      return new TextValue(original.substring(1, original.length() - 1));
+   public Value visitExprAndOr(CompShParser.ExprAndOrContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
    }
 
    @Override
@@ -153,6 +282,13 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
       } else {
          return op1.divide(op2);
       }
+   }
+
+   @Override
+   public Value visitExprBoolTrue(CompShParser.ExprBoolTrueContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
    }
 
    @Override
@@ -176,6 +312,88 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
       memory.put(id, valueToStore);
       return valueToStore;
+   }
+
+   @Override
+   public Value visitExprStdout(CompShParser.ExprStdoutContext ctx) {
+      // print to stdout
+      if (this.pipedValue == null) {
+         throw new RuntimeException("Don't know what to print!");
+      }
+      // print actual value to stdout
+      System.out.print(this.pipedValue.value());
+      return null;
+   }
+
+   @Override
+   public Value visitExprNL(CompShParser.ExprNLContext ctx) {
+      // create a new text value with /n
+      return new TextValue("\n");
+   }
+
+   @Override
+   public Value visitExprId(CompShParser.ExprIdContext ctx) {
+      // return the id's value in memory map
+      String id = ctx.getText();
+
+      if (!memory.containsKey(id)) {
+         throw new RuntimeException("Undefined variable: " + id);
+      }
+
+      return memory.get(id);
+   }
+
+   @Override
+   public Value visitExprPrefix(CompShParser.ExprPrefixContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
+   }
+
+   @Override
+   public Value visitExprParens(CompShParser.ExprParensContext ctx) {
+      return visit(ctx.expr());
+   }
+
+   @Override
+   public Value visitExprInt(CompShParser.ExprIntContext ctx) {
+      // return a new integer type
+      return new IntegerValue(Integer.parseInt(ctx.getText()));
+   }
+
+   @Override
+   public Value visitExprSuffix(CompShParser.ExprSuffixContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
+   }
+
+   @Override
+   public Value visitExprRelational(CompShParser.ExprRelationalContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
+   }
+
+   @Override
+   public Value visitExprStr(CompShParser.ExprStrContext ctx) {
+      // return a new text type
+      String original = ctx.getText(); // contains ""
+      return new TextValue(original.substring(1, original.length() - 1));
+   }
+
+   @Override
+   public Value visitExprListLiteral(CompShParser.ExprListLiteralContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
+   }
+
+   @Override
+   public Value visitExprRedirection(CompShParser.ExprRedirectionContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
    }
 
    @Override
@@ -240,11 +458,18 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
       if (parser.getNumberOfSyntaxErrors() == 0) {
          // print LISP-style tree:
          // System.out.println(tree.toStringTree(parser));
-         ishInterpreter visitor0 = new ishInterpreter();
+         ishInterpreter_old visitor0 = new ishInterpreter_old();
          visitor0.visit(tree);
       }
 
       return new TextValue(line);
+   }
+
+   @Override
+   public Value visitExprFilter(CompShParser.ExprFilterContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
    }
 
    @Override
@@ -253,35 +478,6 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
       Type targetType = Type.fromString(typeStr);
       Value val = visit(ctx.expr());
       return val.convertTo(targetType);
-   }
-
-   @Override
-   public Value visitExprStdout(CompShParser.ExprStdoutContext ctx) {
-      // print to stdout
-      if (this.pipedValue == null) {
-         throw new RuntimeException("Don't know what to print!");
-      }
-      // print actual value to stdout
-      System.out.print(this.pipedValue.value());
-      return null;
-   }
-
-   @Override
-   public Value visitExprNL(CompShParser.ExprNLContext ctx) {
-      // create a new text value with /n
-      return new TextValue("\n");
-   }
-
-   @Override
-   public Value visitExprId(CompShParser.ExprIdContext ctx) {
-      // return the id's value in memory map
-      String id = ctx.getText();
-
-      if (!memory.containsKey(id)) {
-         throw new RuntimeException("Undefined variable: " + id);
-      }
-
-      return memory.get(id);
    }
 
    @Override
@@ -320,6 +516,20 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
    @Override
    public Value visitExitChannel(CompShParser.ExitChannelContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
+   }
+
+   @Override
+   public Value visitAllChannels(CompShParser.AllChannelsContext ctx) {
+      Value res = null;
+      return visitChildren(ctx);
+      // return res;
+   }
+
+   @Override
+   public Value visitNoChannel(CompShParser.NoChannelContext ctx) {
       Value res = null;
       return visitChildren(ctx);
       // return res;

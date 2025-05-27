@@ -1,7 +1,7 @@
 public class Program extends Value {
-  public final String stdout;
-  public final String stderr;
-  public final int exitValue;
+  public String stdout;
+  public String stderr;
+  public int exitValue;
   public Value value;
 
   public Program(String out, String err, int code, Value val) {

@@ -1,5 +1,5 @@
 public class RealValue extends Value {
-  private final double val;
+  private double val;
 
   public RealValue(double val) {
     super(Type.REAL);

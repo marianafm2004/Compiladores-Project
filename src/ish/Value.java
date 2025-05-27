@@ -27,6 +27,10 @@ public abstract class Value {
     return this.type == Type.PROGRAM;
   }
 
+  public boolean isBool() {
+    return this.type == Type.BOOLEAN;
+  }
+
   public abstract Object value();
 
   public abstract Value multiply(Value other);

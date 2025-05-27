@@ -10,13 +10,15 @@ stat
   ;
 
 loop
-  : 'loop' 'while' expr 'do' (stat ';'?)* 'end'                          #LoopHead
-  | 'loop' (stat ';'?)* 'until' expr 'end'                               #LoopTail
-  | 'loop' (stat ';'?)* 'while' expr 'do' (stat ';'?)* 'end'             #loopMiddle
+  : 'loop' 'while' expr 'do' (stat ';'?)* 'end'                                               #LoopHead
+  | 'loop' (stat ';'?)* 'until' expr 'end'                                                    #LoopTail
+  | 'loop' preStats=statBlock 'while' expr 'do' postStats=statBlock 'end'                     #loopMiddle
   ;
 
 // if statement
-if: 'if' expr 'then' (stat ';'?)* ('else' (stat ';'?)*)? 'end';
+if: 'if' expr 'then' preStats=statBlock ('else' postStats=statBlock)? 'end';
+
+statBlock: (stat ';'?)*;
 
 declaration:
   ID (',' ID)* ':' TYPE;
