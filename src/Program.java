@@ -12,7 +12,8 @@ public class Program {
         String exitCode = "-1";
 
         try {
-            Process proc = Runtime.getRuntime().exec(command);
+            ProcessBuilder pb = new ProcessBuilder(command.split(" "));
+            Process proc = pb.start();
             BufferedReader outReader = new BufferedReader(new InputStreamReader(proc.getInputStream()));
             BufferedReader errReader = new BufferedReader(new InputStreamReader(proc.getErrorStream()));
 
