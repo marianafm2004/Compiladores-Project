@@ -43,15 +43,15 @@ expr returns[String varName, Value val]
     | STRING                                              #ExprStr
     | INT                                                 #ExprInt
     | FLOAT                                               #ExprFloat
-    | 'true'					   	  #ExprBoolTrue
-    | 'false'						  #ExprBoolFalse
+    | 'true'					   	                                #ExprBoolTrue
+    | 'false'						                                  #ExprBoolFalse
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!' ('[' expr (',' expr)* ']')?            #ExprExecute
     | '!!' expr '!!'                                      #ExprExecuteIsh
     | 'stdin' expr                                        #ExprStdin
     | 'NL'                                                #ExprNL
-    | expr '^' channel                                    #ExprRedirection
+    | expr channel '^' channel                            #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe
     ;
 
