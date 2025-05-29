@@ -8,6 +8,8 @@ import org.antlr.v4.runtime.CommonTokenStream;
 
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -21,7 +23,6 @@ import java.util.stream.Collectors;
 
 @SuppressWarnings("CheckReturnValue")
 public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
-
 
    private STGroup allTemplates = new STGroupFile("java.stg");
    private boolean needsScanner = false;
@@ -210,10 +211,11 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
       
       ST expr = visit(ctx.expr());
       String fileName = ctx.expr().getText().replaceAll("^\"|\"$", "");
+      Path filePath = Paths.get("../examples", fileName);
       
       StringBuilder fileContent = new StringBuilder();
       try {
-         for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get(fileName))) {
+         for (String line : java.nio.file.Files.readAllLines(filePath)) {
                fileContent.append(line).append("\n");
          }
       } catch (IOException e) {
@@ -453,7 +455,7 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    @Override
 
 
-    public ST visitExprParen(CompShParser.ExprParenContext ctx) {
+    public ST visitExprParens(CompShParser.ExprParensContext ctx) {
 
         ST res = allTemplates.getInstanceOf("exprParen");
         ST inner = visit(ctx.expr());
@@ -706,11 +708,11 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
       res.add("stat", right);
 
       String type = "double";
-      if (ctx.op.getText().equals("+")) {
-         if (ctx.expr(0) instanceof CompShParser.ExprStrContext || ctx.expr(1) instanceof CompShParser.ExprStrContext) {
-            type = "String";
-         }
+      if (ctx.op.getText().equals("+") &&
+         (isStringExpression(ctx.expr(0)) || isStringExpression(ctx.expr(1)))) {
+         type = "String";
       }
+
 
       res.add("type", type);
       res.add("var", var);
@@ -781,4 +783,13 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
           default -> type;
       };
   }
+
+   private boolean isStringExpression(ParseTree expr) {
+      if (expr instanceof CompShParser.ExprStrContext) {
+         return true;
+      } else if (expr instanceof CompShParser.ExprPlusMinusContext ctx) {
+         return isStringExpression(ctx.expr(0)) || isStringExpression(ctx.expr(1));
+      }
+      return false;
+   }
 }

@@ -26,7 +26,7 @@ declaration:
 // semantic expressions
 expr returns[String varName, Value val]
     : sign=('+'|'-'|'not') expr                           #ExprUnary
-    | '(' expr ')'                                        #ExprParen
+    | '(' expr ')'                                        #ExprParens
     | expr op=('*'|'/') expr                              #ExprMulDiv
     | expr op=('+'|'-') expr                              #ExprPlusMinus
     | expr op=('>'|'<'|'>='|'<=') expr                    #ExprRelational
