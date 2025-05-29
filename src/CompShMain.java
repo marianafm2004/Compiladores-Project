@@ -2,10 +2,11 @@ import java.io.IOException;
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.*;
 import org.stringtemplate.v4.*;
+import java.io.FileWriter;
 
 public class CompShMain {
     public static void main(String[] args) {
-        CompShSemanticCheck semanticVisitor = null;
+        //CompShSemanticCheck semanticVisitor = null;
 
         try {
             CharStream input = CharStreams.fromStream(System.in);
@@ -38,24 +39,25 @@ public class CompShMain {
     
                 VisitorStringTemplate visitor1 = new VisitorStringTemplate();
                 ST program = visitor1.visit(tree);
-                System.out.println(program.render());
+                FileWriter myWriter = new FileWriter("Output.java");myWriter.write(program.render());
+                myWriter.close();
              }
 
-            semanticVisitor = new CompShSemanticCheck();
-            Type result = semanticVisitor.visit(tree);
+            // semanticVisitor = new CompShSemanticCheck();
+            // Type result = semanticVisitor.visit(tree);
 
-            if (result == Type.ERROR) {
-                System.err.println("O programa contém erros semânticos.");
-                semanticVisitor.getTypeSystem().dumpSymbolTable();
-                System.exit(1);
-            }
+            // if (result == Type.ERROR) {
+            //     System.err.println("O programa contém erros semânticos.");
+            //     semanticVisitor.getTypeSystem().dumpSymbolTable();
+            //     System.exit(1);
+            // }
 
-            System.out.println("Análise semântica concluída com sucesso!");
+            // System.out.println("Análise semântica concluída com sucesso!");
 
         } catch (IOException e) {
             System.err.println("Erro de I/O: " + e.getMessage());
-            if (semanticVisitor != null)
-                semanticVisitor.getTypeSystem().dumpSymbolTable();
+            // if (semanticVisitor != null)
+            //     semanticVisitor.getTypeSystem().dumpSymbolTable();
             System.exit(1);
         }
     }

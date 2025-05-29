@@ -1,97 +1,268 @@
 import org.stringtemplate.v4.ST;
 import org.stringtemplate.v4.STGroup;
 import org.stringtemplate.v4.STGroupFile;
+
 import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
 
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+
+
+@SuppressWarnings("CheckReturnValue")
 public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
-    private STGroup templates = new STGroupFile("java.stg");
-    private boolean needsScanner = false;
+
+   private STGroup allTemplates = new STGroupFile("java.stg");
+   private boolean needsScanner = false;
+   private boolean needsBang = false;
 
 
-    private int varCount = 0;
-    private String newVarName() {
-        varCount++;
-        return "v" + varCount;
-    }
+   private int varCount = 0;
+   private String newVarName() {
+      varCount++;
+      return "v" + varCount;
+   }
 
-    private String pipeVar = null;
-    private Map<String, String> declaredVars = new HashMap<>();
-
-    @Override
-    public ST visitProgram(CompShParser.ProgramContext ctx) {
-        varCount = 0;
-
-        ST res = templates.getInstanceOf("main");
-        res.add("name", "Output");
-
-        for (CompShParser.StatContext stat : ctx.stat()) {
-            res.add("stat", visit(stat));
-        }
-
-        res.add("needsScanner", needsScanner);
-
-        return res;
-    }
+   private String pipeVar = null;
+   private Map<String, String> declaredVars = new HashMap<>();
 
 
-    @Override
-    public ST visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
-        ST res = templates.getInstanceOf("statDeclaration");
 
-        String id = ctx.declaration().ID().getText();
-        String type = ctx.declaration().TYPE().getText();
-        String mappedType = mapType(type);
+   @Override public ST visitProgram(CompShParser.ProgramContext ctx) {
+      
+      varCount = 0;
 
-        declaredVars.put(id, mappedType);
+      ST res = allTemplates.getInstanceOf("main");
+      res.add("name", "Output");
 
-        res.add("ID", id);
-        res.add("TYPE", mappedType);
-        return res;
-    }
+      for (CompShParser.StatContext stat : ctx.stat()) {
+         res.add("stat", visit(stat));
+      }
+
+      res.add("needsScanner", needsScanner);
+      res.add("needsBang", needsBang);
+
+      return res;
+   }
 
 
-    @Override
-    public ST visitStatExpr(CompShParser.StatExprContext ctx) {
-        return visit(ctx.expr());
-    }
+   @Override public ST visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("statDeclaration");
 
-    @Override
-    public ST visitExprInt(CompShParser.ExprIntContext ctx) {
-        ST res = templates.getInstanceOf("decl");
-        String var = newVarName();
-        ctx.varName = var;
+      StringBuilder idList = new StringBuilder();
 
-        res.add("type", "int");
-        res.add("var", var);
-        res.add("value", ctx.INT().getText());
+      for (int i = 0; i < ctx.declaration().ID().size(); i++) {
+         if (i > 0) {
+             idList.append(", ");
+         }
 
-        return res;
-    }
+         idList.append(ctx.declaration().ID(i).getText()); // Aqui obtemos o ID
+     }
 
-    @Override
-    public ST visitExprFloat(CompShParser.ExprFloatContext ctx) {
-        ST res = templates.getInstanceOf("decl");
-        String var = newVarName();
-        ctx.varName = var;
+      String type = ctx.declaration().TYPE().getText();
+      String mappedType = mapType(type);
 
-        res.add("type", "double");
-        res.add("var", var);
-        res.add("value", ctx.FLOAT().getText());
+      declaredVars.put(idList.toString(), mappedType);
 
-        return res;
-    }
+      res.add("IDList", idList.toString());
+      res.add("TYPE", mappedType);
+      
+      return res;
+   }
 
-    @Override
+
+   @Override public ST visitStatExpr(CompShParser.StatExprContext ctx) {
+      return visit(ctx.expr());
+   }
+
+
+   @Override public ST visitStatLoop(CompShParser.StatLoopContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitStatIf(CompShParser.StatIfContext ctx) {
+      return visit(ctx.if_());
+   }
+
+   @Override
+   public ST visitLoopHead(CompShParser.LoopHeadContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("loopHead");
+      ST condST = visit(ctx.expr());
+
+      ST condDecl = new ST("<cond>");
+      condDecl.add("cond", condST);
+
+      List<ST> statsST = new ArrayList<>();
+      for (CompShParser.StatContext statCtx : ctx.stat()) {
+         ST st = visit(statCtx);
+         if (st != null) {
+               statsST.add(st);
+         }
+      }
+
+      ST condUpdate = visit(ctx.expr());  
+      statsST.add(condUpdate);            
+
+      res.add("cond", ctx.expr().varName);
+      res.add("stats", statsST);
+
+      ST group = new ST("<condDecl>\n<loop>");
+      group.add("condDecl", condDecl);
+      group.add("loop", res);
+
+      return group;
+   }
+
+
+   @Override public ST visitLoopTail(CompShParser.LoopTailContext ctx) {
+      
+      ST res =  allTemplates.getInstanceOf("loopTail");
+      ST condST = visit(ctx.expr());
+
+      ST condDecl = new ST("<cond>");
+      condDecl.add("cond", condST);
+   
+      List<ST> statsST = new ArrayList<>();
+      for (CompShParser.StatContext statCtx : ctx.stat()) {
+         ST st = visit(statCtx);
+         if (st != null) {
+               statsST.add(st);
+         }
+      }
+
+      ST condUpdate = visit(ctx.expr());  
+      statsST.add(condUpdate);            
+
+      res.add("cond", ctx.expr().varName);
+      res.add("stats", statsST);
+
+      ST group = new ST("<condDecl>\n<loop>");
+      group.add("condDecl", condDecl);
+      group.add("loop", res);
+
+      return group;
+   }
+
+   @Override public ST visitLoopMiddle(CompShParser.LoopMiddleContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override
+   public ST visitIf(CompShParser.IfContext ctx) {
+      ST res = allTemplates.getInstanceOf("visitIf"); // Template com nome "if"
+
+      res.add("expr", visit(ctx.expr()));
+
+      List<ST> preStats = ctx.preStats.stat().stream()
+         .map(this::visit)
+         .collect(Collectors.toList());
+      res.add("preStats", preStats);
+
+      if (ctx.postStats != null) {
+         List<ST> postStats = ctx.postStats.stat().stream()
+               .map(this::visit)
+               .collect(Collectors.toList());
+         res.add("postStats", postStats);
+      }
+
+      return res;
+   }
+
+
+
+
+   @Override public ST visitStatBlock(CompShParser.StatBlockContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitDeclaration(CompShParser.DeclarationContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitExprBoolFalse(CompShParser.ExprBoolFalseContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitExprExecuteIsh(CompShParser.ExprExecuteIshContext ctx) {
+      
+      ST expr = visit(ctx.expr());
+      String fileName = ctx.expr().getText().replaceAll("^\"|\"$", "");
+      
+      StringBuilder fileContent = new StringBuilder();
+      try {
+         for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get(fileName))) {
+               fileContent.append(line).append("\n");
+         }
+      } catch (IOException e) {
+         throw new RuntimeException("Erro ao ler ficheiro .ish: " + fileName, e);
+      }
+
+      CompShLexer lexer = new CompShLexer(CharStreams.fromString(fileContent.toString()));
+      CommonTokenStream tokens = new CommonTokenStream(lexer);
+      CompShParser parser = new CompShParser(tokens);
+      ParseTree tree = parser.program();
+
+      VisitorStringTemplate nestedVisitor = new VisitorStringTemplate();
+      ST codeGenerated = nestedVisitor.visit(tree);
+      
+      this.needsScanner = this.needsScanner || nestedVisitor.needsScanner;
+
+      Object codeStats = codeGenerated.getAttribute("stat");
+      ST block = allTemplates.getInstanceOf("block");
+
+      if (codeStats instanceof Iterable<?> iterable) {
+         for (Object s : iterable)
+               block.add("stat", s);
+      } else if (codeStats != null) {
+         block.add("stat", codeStats);
+      }
+
+      ST res = allTemplates.getInstanceOf("exprExecuteIsh");
+      res.add("code", block);
+      return res;
+   }
+
+   @Override public ST visitExprFloat(CompShParser.ExprFloatContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("decl");
+      String var = newVarName();
+      ctx.varName = var;
+
+      res.add("type", "double");
+      res.add("var", var);
+      res.add("value", ctx.FLOAT().getText());
+
+      return res;
+
+   }
+
+
+   @Override
     public ST visitExprStr(CompShParser.ExprStrContext ctx) {
-        ST res = templates.getInstanceOf("decl");
+        ST res = allTemplates.getInstanceOf("decl");
         String var = newVarName();
         ctx.varName = var;
 
@@ -102,86 +273,19 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
         return res;
     }
 
-    @Override
-    public ST visitExprId(CompShParser.ExprIdContext ctx) {
-        ST res = templates.getInstanceOf("exprId");
-        String id = ctx.ID().getText();
-        ctx.varName = id;
-        res.add("id", id);
-        return res;
-    }
 
-    @Override
-    public ST visitExprPlusMinus(CompShParser.ExprPlusMinusContext ctx) {
-        ST res = templates.getInstanceOf("exprPlusMinus");
 
-        String var = newVarName();
-        ctx.varName = var;
+   @Override public ST visitExprStderr(CompShParser.ExprStderrContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("printStderr");
+      res.add("value", pipeVar);
+      
+      return res;
+   }
 
-        ST left = visit(ctx.expr(0));
-        ST right = visit(ctx.expr(1));
-
-        res.add("stat", left);
-        res.add("stat", right);
-
-        String type = "double";
-        if (ctx.op.getText().equals("+")) {
-            if (ctx.expr(0) instanceof CompShParser.ExprStrContext || ctx.expr(1) instanceof CompShParser.ExprStrContext) {
-                type = "String";
-            }
-        }
-
-        res.add("type", type);
-        res.add("var", var);
-        res.add("value1", ctx.expr(0).varName);
-        res.add("op", ctx.op.getText());
-        res.add("value2", ctx.expr(1).varName);
-
-        return res;
-    }
-
-    @Override
-    public ST visitExprMulDiv(CompShParser.ExprMulDivContext ctx) {
-        ST res = templates.getInstanceOf("exprMulDiv");
-
-        String var = newVarName();
-        ctx.varName = var;
-
-        ST left = visit(ctx.expr(0));
-        ST right = visit(ctx.expr(1));
-
-        res.add("stat", left);
-        res.add("stat", right);
-
-        res.add("type", "double");
-        res.add("var", var);
-        res.add("value1", ctx.expr(0).varName);
-        res.add("op", ctx.op.getText());
-        res.add("value2", ctx.expr(1).varName);
-
-        return res;
-    }
-
-    @Override
-    public ST visitExprUnary(CompShParser.ExprUnaryContext ctx) {
-        ST res = templates.getInstanceOf("exprUnary");
-
-        String var = newVarName();
-        ctx.varName = var;
-
-        ST inner = visit(ctx.expr());
-
-        res.add("stat", inner);
-        res.add("type", "double");
-        res.add("var", var);
-        res.add("value", ctx.sign.getText() + ctx.expr().getText());
-
-        return res;
-    }
-
-    @Override
-    public ST visitExprPipe(CompShParser.ExprPipeContext ctx) {
-        ST left = visit(ctx.expr(0));
+   @Override public ST visitExprPipe(CompShParser.ExprPipeContext ctx) {
+      
+      ST left = visit(ctx.expr(0));
         pipeVar = ctx.expr(0).varName;
 
         ST res;
@@ -191,16 +295,16 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
             switch (symbol) {
                 case "$":
-                    res = templates.getInstanceOf("DollarChannel");
+                    res = allTemplates.getInstanceOf("DollarChannel");
                     break;
                 case "|":
-                    res = templates.getInstanceOf("StdoutChannel");
+                    res = allTemplates.getInstanceOf("StdoutChannel");
                     break;
                 case "&":
-                    res = templates.getInstanceOf("StderrChannel");
+                    res = allTemplates.getInstanceOf("StderrChannel");
                     break;
                 case "?":
-                    res = templates.getInstanceOf("ExitChannel");
+                    res = allTemplates.getInstanceOf("ExitChannel");
                     break;
                 default:
                     throw new RuntimeException("Canal não suportado: " + symbol);
@@ -212,239 +316,469 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
         ST right = visit(ctx.expr(1));
 
-        res = templates.getInstanceOf("exprPipeExpr");
+        res = allTemplates.getInstanceOf("exprPipeExpr");
         String resultVar = newVarName();
         ctx.varName = resultVar;
 
         res.add("type", "Program");
         res.add("var", resultVar);
         res.add("expr1", left);
-        res.add("pipe", "|");
         res.add("channel", ctx.channel() != null ? ctx.channel().getText() : "");
         res.add("expr2", right);
 
         return res;
-    }
+   }
 
 
-    @Override
-    public ST visitExprPipeAssignement(CompShParser.ExprPipeAssignementContext ctx) {
-        String id = ctx.ID().getText();
-        String type = (ctx.TYPE() != null) ? ctx.TYPE().getText() : null;
-        ST res;
+   @Override public ST visitExprAndOr(CompShParser.ExprAndOrContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("exprAndOr");
 
-        if (type != null) {
-            String mappedType = mapType(type);
-            declaredVars.put(id, mappedType);
-            res = templates.getInstanceOf("pipeAssignDeclare");
-            res.add("type", mappedType);
-            res.add("id", id);
-            res.add("value", pipeVar);
-        } else {
-            res = templates.getInstanceOf("pipeAssignment");
-            res.add("id", id);
-            res.add("value", pipeVar);
-        }
+      String var = newVarName();
+      ctx.varName = var;
 
-        return res;
-    }
+      ST left = visit(ctx.expr(0));
+      ST right = visit(ctx.expr(1));
+
+      res.add("stat", left);
+      res.add("stat", right);
+
+      String op = ctx.getChild(1).getText();
+
+      
+      String javaOp;
+      if (op.equals("and")) {
+         javaOp = "&&";
+      } else if (op.equals("or")) {
+         javaOp = "||";
+      } else {
+         javaOp = op; 
+      }
+
+      res.add("value1", ctx.expr(0).varName);
+      res.add("value2", ctx.expr(1).varName);
+      res.add("op", javaOp);
+      res.add("resultVar", var);
+
+      return res;
+   }
 
 
-    @Override
-    public ST visitExprStdout(CompShParser.ExprStdoutContext ctx) {
-        ST res = templates.getInstanceOf("printStdout");
-        res.add("value", pipeVar);
-        return res;
-    }
+   @Override public ST visitExprMulDiv(CompShParser.ExprMulDivContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("exprMulDiv");
 
-    @Override
-    public ST visitExprStderr(CompShParser.ExprStderrContext ctx) {
-        ST res = templates.getInstanceOf("printStderr");
-        res.add("value", pipeVar);
-        return res;
-    }
+      String var = newVarName();
+      ctx.varName = var;
 
-    @Override
-    public ST visitExprStdin(CompShParser.ExprStdinContext ctx) {
-        needsScanner = true;
+      ST left = visit(ctx.expr(0));
+      ST right = visit(ctx.expr(1));
 
-        ST res = templates.getInstanceOf("exprStdin");
+      res.add("stat", left);
+      res.add("stat", right);
 
-        ST promptExpr = visit(ctx.expr());
-        String promptVar = ctx.expr().varName;
-        res.add("promptDecl", promptExpr);
-        res.add("promptVar", promptVar);
+      res.add("type", "double");
+      res.add("var", var);
+      res.add("value1", ctx.expr(0).varName);
+      res.add("op", ctx.op.getText());
+      res.add("value2", ctx.expr(1).varName);
 
-        String inputVar = newVarName();
-        res.add("inputVar", inputVar);
+      return res;
+   }
 
-        // Verifica se há variável de destino e busca o tipo
-        String destinationVar = pipeVar; // ou outra lógica dependendo do uso
-        String expectedType = "String"; // default
 
-        if (destinationVar != null && declaredVars.containsKey(destinationVar)) {
-            expectedType = declaredVars.get(destinationVar);
-        }
+   @Override public ST visitExprBoolTrue(CompShParser.ExprBoolTrueContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
 
-        res.add("targetType", expectedType);
+   @Override public ST visitExprPipeAssignement(CompShParser.ExprPipeAssignementContext ctx) {
+      
+      String id = ctx.ID().getText();
+      String type = (ctx.TYPE() != null) ? ctx.TYPE().getText() : null;
+      ST res;
 
-        String castCode;
-        switch (expectedType) {
-            case "int":
-                castCode = "Integer.parseInt(" + inputVar + ")";
-                break;
-            case "double":
-                castCode = "Double.parseDouble(" + inputVar + ")";
-                break;
-            case "String":
-                castCode = inputVar;
-                break;
-            default:
-                castCode = inputVar;
-        }
+      if (type != null) {
+         String mappedType = mapType(type);
+         declaredVars.put(id, mappedType);
+         res = allTemplates.getInstanceOf("pipeAssignDeclare");
+         res.add("type", mappedType);
+         res.add("id", id);
+         res.add("value", pipeVar);
+      } else {
+         res = allTemplates.getInstanceOf("pipeAssignment");
+         res.add("id", id);
+         res.add("value", pipeVar);
+      }
 
-        res.add("castCode", castCode);
+      return res;
+   }
 
-        String varName = newVarName();
-        ctx.varName = varName;
-        res.add("varName", varName);
 
-        return res;
-    }
+   @Override public ST visitExprStdout(CompShParser.ExprStdoutContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("printStdout");
+      res.add("value", pipeVar);
 
-    @Override
-    public ST visitExprTypeCast(CompShParser.ExprTypeCastContext ctx) {
+      return res;
+   }
+
+
+   @Override public ST visitExprNL(CompShParser.ExprNLContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("ExprNL");
+      return res;
+   }
+
+
+   @Override public ST visitExprId(CompShParser.ExprIdContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("exprId");
+      String id = ctx.ID().getText();
+      ctx.varName = id;
+      
+      res.add("id", id);
+      
+      return res;
+   }
+
+
+   @Override public ST visitExprPrefix(CompShParser.ExprPrefixContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override
+
+
+    public ST visitExprParen(CompShParser.ExprParenContext ctx) {
+
+        ST res = allTemplates.getInstanceOf("exprParen");
         ST inner = visit(ctx.expr());
-        String var = newVarName();
-        ctx.varName = var;
 
-        String targetType = ctx.TYPE().getText();
-        String javaType = mapType(targetType);
+        res.add("expr", inner);
+        ctx.varName = ctx.expr().varName;
 
-        ST block = templates.getInstanceOf("block");
-        block.add("stat", inner);
+        return res;
+    }
 
-        if (ctx.expr().varName == null || ctx.expr().varName.isEmpty()) {
-            ctx.varName = inner.getAttribute("var") != null ? inner.getAttribute("var").toString() : var;
+
+   @Override public ST visitExprInt(CompShParser.ExprIntContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("decl");
+      String var = newVarName();
+      ctx.varName = var;
+
+      res.add("type", "int");
+      res.add("var", var);
+      res.add("value", ctx.INT().getText());
+
+      return res;
+
+   }
+
+
+   @Override public ST visitExprSuffix(CompShParser.ExprSuffixContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitExprRelational(CompShParser.ExprRelationalContext ctx) {
+   
+      ST res = allTemplates.getInstanceOf("exprRelational");
+
+      String var = newVarName();
+      ctx.varName = var;
+
+      ST left = visit(ctx.expr(0));
+      ST right = visit(ctx.expr(1));
+
+      String op = ctx.getChild(1).getText();
+
+      String javaOp;
+      if (op.equals("/=")) {
+         javaOp = "!=";
+      } else {
+         javaOp = op; 
+      }
+
+      res.add("stat", left);
+      res.add("stat", right);
+      res.add("value1", ctx.expr(0).varName);
+      res.add("value2", ctx.expr(1).varName);
+      res.add("op", javaOp);
+      res.add("resultVar", var);
+
+      return res;
+
+   }
+
+
+   @Override public ST visitExprListLiteral(CompShParser.ExprListLiteralContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitExprRedirection(CompShParser.ExprRedirectionContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitExprUnary(CompShParser.ExprUnaryContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("exprUnary");
+
+      String var = newVarName();
+      ctx.varName = var;
+
+      ST inner = visit(ctx.expr());
+      res.add("stat", inner);
+
+      String signal = ctx.sign.getText();
+      String type;
+      String valueExpr = ctx.expr().varName; // usar a variável gerada pelo inner expression
+
+      if (signal.equals("not")) {
+         signal = "!"; // operador lógico em Java
+         type = "boolean";
+      } else {
+         type = "double";
+      }
+
+      res.add("type", type);
+      res.add("var", var);
+      res.add("signal", signal);
+      res.add("value", valueExpr);
+
+      return res;
+   }
+
+
+   @Override public ST visitExprExecute(CompShParser.ExprExecuteContext ctx) {
+      
+      needsBang = true;
+
+      ST res = allTemplates.getInstanceOf("exprExecute");
+  
+      ST commandCode = visit(ctx.expr(0));
+      String commandVar = ctx.expr(0).varName;
+  
+      StringBuilder additionalParamsBuilder = new StringBuilder();
+      List<String> paramVars = new ArrayList<>();
+  
+      // Começa do índice 1, pois o 0 é o comando
+      for (int i = 1; i < ctx.expr().size(); i++) {
+          ST paramCode = visit(ctx.expr(i));
+          String paramVar = ctx.expr(i).varName;
+          paramVars.add(paramVar);
+          res.add("commandCode", paramCode); // adiciona código de param
+      }
+  
+      // Cria a expressão "param1 + ' ' + param2 + ..." só se houver
+      String additionalParams = "";
+      if (!paramVars.isEmpty()) {
+          additionalParams = String.join(" + \" \" + ", paramVars);
+      }
+  
+      String processVar = newVarName();
+      ctx.varName = processVar;
+  
+      res.add("commandCode", commandCode); // comando principal
+      res.add("commandVar", commandVar);
+      res.add("processVar", processVar);
+      if (!additionalParams.isEmpty())
+          res.add("additionalParams", additionalParams);
+  
+      return res;
+   }
+
+
+   @Override public ST visitExprStdin(CompShParser.ExprStdinContext ctx) {
+      
+      needsScanner = true;
+
+      ST res = allTemplates.getInstanceOf("exprStdin");
+
+      ST promptExpr = visit(ctx.expr());
+      String promptVar = ctx.expr().varName;
+      res.add("promptDecl", promptExpr);
+      res.add("promptVar", promptVar);
+
+      String inputVar = newVarName();
+      res.add("inputVar", inputVar);
+
+      String destinationVar = pipeVar; // ou outra lógica dependendo do uso
+      String expectedType = "String"; // default
+
+      if (destinationVar != null && declaredVars.containsKey(destinationVar)) {
+         expectedType = declaredVars.get(destinationVar);
+      }
+
+      res.add("targetType", expectedType);
+
+      String castCode;
+      switch (expectedType) {
+         case "int":
+            castCode = "Integer.parseInt(" + inputVar + ")";
+            break;
+         case "double":
+            castCode = "Double.parseDouble(" + inputVar + ")";
+            break;
+         case "String":
+            castCode = inputVar;
+            break;
+         default:
+            castCode = inputVar;
+      }
+
+      res.add("castCode", castCode);
+
+      String varName = newVarName();
+      ctx.varName = varName;
+      res.add("varName", varName);
+
+      return res;
+   }
+
+
+   @Override public ST visitExprFilter(CompShParser.ExprFilterContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+   @Override public ST visitExprTypeCast(CompShParser.ExprTypeCastContext ctx) {
+      
+      ST inner = visit(ctx.expr());
+      String var = newVarName();
+      ctx.varName = var;
+
+      String targetType = ctx.TYPE().getText();
+      String javaType = mapType(targetType);
+
+      ST block = allTemplates.getInstanceOf("block");
+      block.add("stat", inner);
+
+      if (ctx.expr().varName == null || ctx.expr().varName.isEmpty()) {
+         ctx.varName = inner.getAttribute("var") != null ? inner.getAttribute("var").toString() : var;
+         return inner;
+      }
+
+      ST cast;
+      switch (javaType) {
+         case "int":
+            cast = allTemplates.getInstanceOf("exprCastToInt");
+            break;
+         case "double":
+            cast = allTemplates.getInstanceOf("exprCastToDouble");
+            break;
+         case "String":
+            cast = allTemplates.getInstanceOf("exprCastToString");
+            break;
+         default:
             return inner;
-        }
+      }
 
-        ST cast;
-        switch (javaType) {
-            case "int":
-                cast = templates.getInstanceOf("exprCastToInt");
-                break;
-            case "double":
-                cast = templates.getInstanceOf("exprCastToDouble");
-                break;
-            case "String":
-                cast = templates.getInstanceOf("exprCastToString");
-                break;
-            default:
-                return inner;
-        }
+      cast.add("var", var);
+      cast.add("value", ctx.expr().varName);
 
-        cast.add("var", var);
-        cast.add("value", ctx.expr().varName);
-
-        block.add("stat", cast);
-        return block;
-    }
-
-    @Override
-    public ST visitExprExecute(CompShParser.ExprExecuteContext ctx) {
-        ST res = templates.getInstanceOf("exprExecute");
-
-        ST commandCode = visit(ctx.expr());
-        String commandVar = ctx.expr().varName;
-
-        String processVar = newVarName();
-
-        ctx.varName = processVar;
-
-        res.add("commandCode", commandCode);
-        res.add("commandVar", commandVar);
-        res.add("processVar", processVar);
-
-        return res;
-    }
-
-    @Override
-    public ST visitExprExecuteIsh(CompShParser.ExprExecuteIshContext ctx) {
-        ST expr = visit(ctx.expr());
-        String fileName = ctx.expr().getText().replaceAll("^\"|\"$", "");
-        
-        StringBuilder fileContent = new StringBuilder();
-        try {
-            for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get(fileName))) {
-                fileContent.append(line).append("\n");
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Erro ao ler ficheiro .ish: " + fileName, e);
-        }
-
-        CompShLexer lexer = new CompShLexer(CharStreams.fromString(fileContent.toString()));
-        CommonTokenStream tokens = new CommonTokenStream(lexer);
-        CompShParser parser = new CompShParser(tokens);
-        ParseTree tree = parser.program();
-
-        VisitorStringTemplate nestedVisitor = new VisitorStringTemplate();
-        ST codeGenerated = nestedVisitor.visit(tree);
-        
-        this.needsScanner = this.needsScanner || nestedVisitor.needsScanner;
-
-        Object codeStats = codeGenerated.getAttribute("stat");
-        ST block = templates.getInstanceOf("block");
-
-        if (codeStats instanceof Iterable<?> iterable) {
-            for (Object s : iterable)
-                block.add("stat", s);
-        } else if (codeStats != null) {
-            block.add("stat", codeStats);
-        }
-
-        ST res = templates.getInstanceOf("exprExecuteIsh");
-        res.add("code", block);
-        return res;
-    }
+      block.add("stat", cast);
+      return block;
+   }
 
 
-    @Override
-    public ST visitDollarChannel(CompShParser.DollarChannelContext ctx) {
-        ST res = templates.getInstanceOf("DollarChannel");
-        res.add("value", pipeVar);
-        return res;
-    }
+   @Override public ST visitExprPlusMinus(CompShParser.ExprPlusMinusContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("exprPlusMinus");
 
-    @Override
-    public ST visitStdoutChannel(CompShParser.StdoutChannelContext ctx) {
-        ST res = templates.getInstanceOf("StdoutChannel");
-        res.add("value", pipeVar);
-        return res;
-    }
+      String var = newVarName();
+      ctx.varName = var;
 
-    @Override
-    public ST visitStderrChannel(CompShParser.StderrChannelContext ctx) {
-        ST res = templates.getInstanceOf("StderrChannel");
-        res.add("value", pipeVar);
-        return res;
-    }
+      ST left = visit(ctx.expr(0));
+      ST right = visit(ctx.expr(1));
 
-    @Override
-    public ST visitExitChannel(CompShParser.ExitChannelContext ctx) {
-        ST res = templates.getInstanceOf("ExitChannel");
-        res.add("value", pipeVar);
-        return res;
-    }
+      res.add("stat", left);
+      res.add("stat", right);
+
+      String type = "double";
+      if (ctx.op.getText().equals("+")) {
+         if (ctx.expr(0) instanceof CompShParser.ExprStrContext || ctx.expr(1) instanceof CompShParser.ExprStrContext) {
+            type = "String";
+         }
+      }
+
+      res.add("type", type);
+      res.add("var", var);
+      res.add("value1", ctx.expr(0).varName);
+      res.add("op", ctx.op.getText());
+      res.add("value2", ctx.expr(1).varName);
+
+      return res;
+   }
 
 
-    private String mapType(String type) {
-        return switch (type) {
-            case "int", "integer" -> "int";
-            case "float", "real" -> "double";
-            case "text" -> "String";
-            case "program" -> "Program";
-            default -> type;
-        };
-    }
+   @Override public ST visitDollarChannel(CompShParser.DollarChannelContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("DollarChannel");
+      res.add("value", pipeVar);
+
+      return res;
+   }
+
+
+   @Override public ST visitStdoutChannel(CompShParser.StdoutChannelContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("StdoutChannel");
+      res.add("value", pipeVar);
+
+      return res;
+   }
+
+
+   @Override public ST visitStderrChannel(CompShParser.StderrChannelContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("StderrChannel");
+      res.add("value", pipeVar);
+
+      return res;
+   }
+
+
+   @Override public ST visitExitChannel(CompShParser.ExitChannelContext ctx) {
+      
+      ST res = allTemplates.getInstanceOf("ExitChannel");
+      res.add("value", pipeVar);
+
+      return res;
+   }
+
+
+   @Override public ST visitAllChannels(CompShParser.AllChannelsContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+
+   @Override public ST visitNoChannel(CompShParser.NoChannelContext ctx) {
+      ST res = null;
+      return visitChildren(ctx);
+      //return res;
+   }
+
+
+   private String mapType(String type) {
+      return switch (type) {
+          case "int", "integer" -> "int";
+          case "float", "real" -> "double";
+          case "text" -> "String";
+          case "program" -> "Program";
+          default -> type;
+      };
+  }
 }
