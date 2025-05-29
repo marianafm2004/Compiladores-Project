@@ -51,7 +51,7 @@ expr returns[String varName, Value val]
     | '!!' expr '!!'                                      #ExprExecuteIsh
     | 'stdin' expr                                        #ExprStdin
     | 'NL'                                                #ExprNL
-    | expr '^' channel                                    #ExprRedirection
+    | expr channel '^' channel                            #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe
     ;
 

@@ -3,7 +3,8 @@ public enum Type {
   REAL,
   PROGRAM,
   INTEGER,
-  BOOLEAN;
+  BOOLEAN,
+  LIST;
 
   public static Type fromString(String typeStr) {
     switch (typeStr.toLowerCase()) {
