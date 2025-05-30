@@ -11,7 +11,7 @@ stat
 
 loop
   : 'loop' 'while' expr 'do' statBlock 'end'                                                  #LoopHead
-  | 'loop' statBlock 'until' expr 'end'                                                    #LoopTail
+  | 'loop' statBlock 'until' expr 'end'                                                       #LoopTail
   | 'loop' preStats=statBlock 'while' expr 'do' postStats=statBlock 'end'                     #loopMiddle
   ;
 

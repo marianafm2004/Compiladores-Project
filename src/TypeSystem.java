@@ -19,7 +19,7 @@ public class TypeSystem {
     public Type checkBinaryOperation(Type left, String op, Type right) {
         switch (op) {
             case "+":
-                if (left == Type.TEXT && right == Type.TEXT)
+                if (left == Type.TEXT || right == Type.TEXT)
                     return Type.TEXT;
                 // continua para casos numéricos
             case "-":

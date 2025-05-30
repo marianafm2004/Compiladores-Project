@@ -154,6 +154,10 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
                 }
             }
 
+            if (leftType == Type.VOID) {
+                leftType = declaredType;
+            }
+
             if (!typeSystem.isValidConversion(declaredType, leftType)) {
                 System.err.printf("Erro semântico: não é possível armazenar %s em variável do tipo %s%n", leftType, declaredType);
                 return Type.ERROR;
@@ -164,6 +168,16 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
 
         Type left = visit(ctx.expr(0));
         Type right = visit(ctx.expr(1));
+        
+        //TODO: para situações do tipo "expr | execução de programa externo" a expr tem que ser do tipo texto OBRIGATORIAMNETE
+        if (ctx.expr(1) instanceof CompShParser.ExprExecuteContext ||
+            ctx.expr(1) instanceof CompShParser.ExprExecuteIshContext) {
+            
+            if (left != Type.TEXT) {
+                System.err.println("Erro semântico: apenas valores do tipo text podem ser usados como entrada para execução externa.");
+                return Type.ERROR;
+            }
+        }
 
         String canal = ctx.channel() != null ? ctx.channel().getText() : "|";
 
@@ -202,9 +216,6 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
 
         return Type.VOID;
     }
-
-
-//TODO: para situações do tipo "expr | execução de programa externo" a expr tem que ser do tipo texto OBRIGATORIAMNETE
 
 
     @Override
