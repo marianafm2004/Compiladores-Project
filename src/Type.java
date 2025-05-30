@@ -4,6 +4,7 @@ public enum Type {
     TEXT("text"),
     PROGRAM("program"),
     BOOLEAN("boolean"),
+    LIST("list"),
     VOID("void"),
     ERROR("error");
 

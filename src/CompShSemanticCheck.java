@@ -1,5 +1,6 @@
 import org.antlr.v4.runtime.tree.*;
 import org.antlr.v4.runtime.ParserRuleContext;
+import java.util.Set;
 
 public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
     private final TypeSystem typeSystem = new TypeSystem();
@@ -80,18 +81,31 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
 
         return targetType;
     }
-
+    
     @Override
     public Type visitExprExecute(CompShParser.ExprExecuteContext ctx) {
-        Type inner = visit(ctx.expr(0));
-
-        if (inner != Type.TEXT) {
-            System.err.println("Erro semântico: execução (!) requer texto.");
+        Type base = visit(ctx.expr(0));
+        if (base != Type.TEXT) {
+            System.err.println("Erro semântico: execução (!) requer string base.");
             return Type.ERROR;
+        }
+
+        if (ctx.expr().size() > 1) {
+              for (int i = 1; i < ctx.expr().size(); i++) {
+                  Type argType = visit(ctx.expr(i));
+
+                  if (argType == Type.LIST) {
+                      System.err.println("Erro semântico: listas não podem estar dentro de listas.");
+                      return Type.ERROR;
+                  }
+
+                  if (argType == Type.ERROR) return Type.ERROR;
+              }
         }
 
         return Type.PROGRAM;
     }
+
 
     @Override
     public Type visitExprExecuteIsh(CompShParser.ExprExecuteIshContext ctx) {
@@ -109,29 +123,77 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
     public Type visitExprPipe(CompShParser.ExprPipeContext ctx) {
         Type left = visit(ctx.expr(0));
         Type right = visit(ctx.expr(1));
+        
+        if (ctx.expr(1) instanceof CompShParser.ExprExecuteContext ||
+            ctx.expr(1) instanceof CompShParser.ExprExecuteIshContext) {
+            
+            if (left != Type.TEXT) {
+                System.err.println("Erro semântico: apenas valores do tipo text podem ser usados como entrada para execução externa.");
+                return Type.ERROR;
+            }
+        }
 
-        boolean rightIsOutput =
+        // Validar se o lado direito é uma atribuição via 'store in'
+        if (ctx.expr(1) instanceof CompShParser.ExprPipeAssignementContext assignCtx) {
+            String id = assignCtx.ID().getText();
+            Type targetType = typeSystem.getSymbolType(id);
+
+            if (targetType != Type.ERROR && !typeSystem.isValidAssignment(targetType, left)) {
+                System.err.printf("Erro semântico: não é possível armazenar %s em variável do tipo %s%n", left, targetType);
+                return Type.ERROR;
+            }
+
+            visit(ctx.expr(1));
+            return Type.VOID;
+        }
+
+        // Validar canal (se existir)
+        String canal = ctx.channel() != null ? ctx.channel().getText() : "|"; // padrão: stdout
+
+        boolean rightAcceptsInput =
             ctx.expr(1) instanceof CompShParser.ExprStdoutContext ||
             ctx.expr(1) instanceof CompShParser.ExprStderrContext ||
             ctx.expr(1) instanceof CompShParser.ExprNLContext ||
             ctx.expr(1) instanceof CompShParser.ExprStdinContext ||
-            ctx.expr(1) instanceof CompShParser.ExprPipeAssignementContext;
+            ctx.expr(1) instanceof CompShParser.ExprTypeCastContext ||
+            ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
+            ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
+            ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
 
-        boolean pipeContinua =
-            ctx.expr(1) instanceof CompShParser.ExprPipeContext;
+        // Validação do canal com base no tipo do lado esquerdo
+        if (canal.matches("[|&?*]")) {
+            if (left != Type.PROGRAM) {
+                System.err.printf("Erro semântico: para usar o canal '%s', o lado esquerdo tem de ser do tipo 'program'.%n", canal);
+                return Type.ERROR;
+            }
+        }
 
-        if (left != Type.PROGRAM && !(left == Type.TEXT && rightIsOutput)) {
-            System.err.println("Erro semântico: lado esquerdo do pipe tem de ser 'program'.");
+        // Lado direito inválido
+        if (!rightAcceptsInput) {
+            System.err.println("Erro semântico: lado direito do pipe não aceita valor de entrada.");
             return Type.ERROR;
         }
 
-        if (!rightIsOutput && right != Type.TEXT && right != Type.VOID && !pipeContinua) {
-            System.err.printf("Erro semântico: lado direito do pipe não aceita valor de entrada.%n");
+        // Lado esquerdo inválido
+        if (left == Type.VOID || left == Type.ERROR) {
+            System.err.printf("Erro semântico: tipo inválido no lado esquerdo do pipe: %s%n", left);
+            return Type.ERROR;
+        }
+        
+        boolean rightIsFilter =
+        ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
+        ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
+        ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
+
+        if (rightIsFilter && left != Type.TEXT) {
+            System.err.println("Erro semântico: filtros apenas podem ser aplicados a valores do tipo text (como stdout ou stderr).");
             return Type.ERROR;
         }
 
         return Type.VOID;
     }
+
+//TODO: para situações do tipo "expr | execução de programa externo" a expr tem que ser do tipo texto OBRIGATORIAMNETE
 
 
     @Override
@@ -243,12 +305,13 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
             return Type.ERROR;
         }
 
-        for (var s : ctx.stat()) {
+        for (var s : ctx.statBlock().stat()) {
             if (visit(s) == Type.ERROR) return Type.ERROR;
         }
 
         return Type.VOID;
     }
+
 
     @Override
     public Type visitLoopTail(CompShParser.LoopTailContext ctx) {
@@ -258,12 +321,13 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
             return Type.ERROR;
         }
 
-        for (var s : ctx.stat()) {
+        for (var s : ctx.statBlock().stat()) {
             if (visit(s) == Type.ERROR) return Type.ERROR;
         }
 
         return Type.VOID;
     }
+
 
     @Override
     public Type visitLoopMiddle(CompShParser.LoopMiddleContext ctx) {
@@ -284,6 +348,64 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
     }
 
     
+    @Override
+    public Type visitExprListLiteral(CompShParser.ExprListLiteralContext ctx) {
+        for (var exprCtx : ctx.expr()) {
+            Type t = visit(exprCtx);
+            if (t == Type.LIST) {
+                System.err.println("Erro semântico: listas não podem conter outras listas.");
+                return Type.ERROR;
+            }
+            if (t == Type.ERROR) {
+                System.err.println("Erro semântico: elemento inválido dentro da lista.");
+                return Type.ERROR;
+            }
+        }
+        return Type.LIST;
+    }
+    
+    //TODO:FALTAM OS FILTROS GREP E SED E OS OPERADORES DE SUFIXOS E PREFIXOS AQUI
+    
+    @Override
+    public Type visitExprRedirection(CompShParser.ExprRedirectionContext ctx) {
+        String src = ctx.channel(0).getText();
+        String dst = ctx.channel(1).getText();
 
 
+        Set<String> canais = Set.of("$", "|", "&", "?", "*", "-");
+
+        // Verifica se ambos os lados são canais válidos
+        if (!canais.contains(src) || !canais.contains(dst)) {
+            System.err.printf("Erro semântico: redireção inválida '%s^%s'. Apenas são permitidos os canais $, |, &, ?, * e -.%n", src, dst);
+            return Type.ERROR;
+        }
+
+        // Redireções semanticamente inválidas
+        if (src.equals("-")) {
+            System.err.println("Erro semântico: não é possível redirecionar a partir do canal '-'.");
+            return Type.ERROR;
+        }
+
+        if (dst.equals("$") && (src.equals("?") || src.equals("|") || src.equals("&") || src.equals("*") || src.equals("-"))) {
+            System.err.println("Erro semântico: não é possível redirecionar para '$'.");
+            return Type.ERROR;
+        }
+
+        if (src.equals("$") && !(dst.equals("?") || dst.equals("-"))) {
+            System.err.println("Erro semântico: canal '$' só pode ser redirecionado para '?' ou '-'.");
+            return Type.ERROR;
+        }
+
+        if (src.equals("?") && dst.equals("$")) {
+            System.err.println("Erro semântico: não é possível redirecionar '?' para '$'.");
+            return Type.ERROR;
+        }
+
+        if (src.equals("*") && dst.equals("$")) {
+            System.err.println("Erro semântico: não é possível redirecionar todos os canais para '$'.");
+            return Type.ERROR;
+        }
+
+        return Type.PROGRAM;
+    }
 }
