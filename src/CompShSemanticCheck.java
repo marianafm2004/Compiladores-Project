@@ -160,13 +160,7 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
             ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
             ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
 
-        // Validação do canal com base no tipo do lado esquerdo
-        if (canal.matches("[|&?*]")) {
-            if (left != Type.PROGRAM) {
-                System.err.printf("Erro semântico: para usar o canal '%s', o lado esquerdo tem de ser do tipo 'program'.%n", canal);
-                return Type.ERROR;
-            }
-        }
+        
 
         // Lado direito inválido
         if (!rightAcceptsInput) {
