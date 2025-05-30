@@ -18,19 +18,22 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
         return Type.VOID;
     }
 
-    @Override
-    public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
-        String id = ctx.declaration().ID(0).getText();
-        Type declaredType = Type.fromString(ctx.declaration().TYPE().getText());
+@Override
+public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
+    var ids = ctx.declaration().ID();
+    Type declaredType = Type.fromString(ctx.declaration().TYPE().getText());
 
+    for (var idToken : ids) {
+        String id = idToken.getText();
         if (typeSystem.symbolExists(id)) {
             System.err.println("Erro semântico: variável '" + id + "' já foi declarada.");
             return Type.ERROR;
         }
-
         typeSystem.addSymbol(id, declaredType);
-        return Type.VOID;
     }
+
+    return Type.VOID;
+}
 
     @Override
     public Type visitExprPipeAssignement(CompShParser.ExprPipeAssignementContext ctx) {
@@ -43,7 +46,7 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
                 System.out.println("tentativa de reatribuição com tipo diferente para '" + id + "'.");
                 return Type.ERROR;
             }
-            return Type.VOID;
+            return existingType;
         }
 
         if (declaredType == null) {
@@ -52,8 +55,9 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
         }
 
         typeSystem.addSymbol(id, declaredType);
-        return Type.VOID;
+        return declaredType;
     }
+
 
     @Override public Type visitExprStr(CompShParser.ExprStrContext ctx)     { return Type.TEXT; }
     @Override public Type visitExprInt(CompShParser.ExprIntContext ctx)     { return Type.INTEGER; }
@@ -118,37 +122,50 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
 
         return Type.PROGRAM;
     }
-
     @Override
     public Type visitExprPipe(CompShParser.ExprPipeContext ctx) {
-        Type left = visit(ctx.expr(0));
-        Type right = visit(ctx.expr(1));
-        
-        if (ctx.expr(1) instanceof CompShParser.ExprExecuteContext ||
-            ctx.expr(1) instanceof CompShParser.ExprExecuteIshContext) {
-            
-            if (left != Type.TEXT) {
-                System.err.println("Erro semântico: apenas valores do tipo text podem ser usados como entrada para execução externa.");
-                return Type.ERROR;
-            }
-        }
 
-        // Validar se o lado direito é uma atribuição via 'store in'
         if (ctx.expr(1) instanceof CompShParser.ExprPipeAssignementContext assignCtx) {
-            String id = assignCtx.ID().getText();
-            Type targetType = typeSystem.getSymbolType(id);
+            Type leftType = visit(ctx.expr(0));
 
-            if (targetType != Type.ERROR && !typeSystem.isValidAssignment(targetType, left)) {
-                System.err.printf("Erro semântico: não é possível armazenar %s em variável do tipo %s%n", left, targetType);
+            String id = assignCtx.ID().getText();
+
+            Type declaredType;
+            if (assignCtx.TYPE() != null) {
+                declaredType = Type.fromString(assignCtx.TYPE().getText());
+            } else if (typeSystem.symbolExists(id)) {
+                declaredType = typeSystem.getSymbolType(id);
+            } else {
+                declaredType = null;
+            }
+
+            if (declaredType == null) {
+                System.err.println("Erro semântico: atribuição via 'store in' requer tipo explícito.");
                 return Type.ERROR;
             }
 
-            visit(ctx.expr(1));
+            if (!typeSystem.symbolExists(id)) {
+                typeSystem.addSymbol(id, declaredType);
+            } else {
+                Type existing = typeSystem.getSymbolType(id);
+                if (existing != declaredType) {
+                    System.err.printf("tentativa de reatribuição com tipo diferente para '%s'.%n", id);
+                    return Type.ERROR;
+                }
+            }
+
+            if (!typeSystem.isValidConversion(declaredType, leftType)) {
+                System.err.printf("Erro semântico: não é possível armazenar %s em variável do tipo %s%n", leftType, declaredType);
+                return Type.ERROR;
+            }
+
             return Type.VOID;
         }
 
-        // Validar canal (se existir)
-        String canal = ctx.channel() != null ? ctx.channel().getText() : "|"; // padrão: stdout
+        Type left = visit(ctx.expr(0));
+        Type right = visit(ctx.expr(1));
+
+        String canal = ctx.channel() != null ? ctx.channel().getText() : "|";
 
         boolean rightAcceptsInput =
             ctx.expr(1) instanceof CompShParser.ExprStdoutContext ||
@@ -158,34 +175,34 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
             ctx.expr(1) instanceof CompShParser.ExprTypeCastContext ||
             ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
             ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
-            ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
+            ctx.expr(1) instanceof CompShParser.ExprSuffixContext ||
+            ctx.expr(1) instanceof CompShParser.ExprPipeAssignementContext ||
+            ctx.expr(1) instanceof CompShParser.ExprExecuteContext ||
+            ctx.expr(1) instanceof CompShParser.ExprExecuteIshContext;
 
-        
-
-        // Lado direito inválido
         if (!rightAcceptsInput) {
             System.err.println("Erro semântico: lado direito do pipe não aceita valor de entrada.");
             return Type.ERROR;
         }
 
-        // Lado esquerdo inválido
         if (left == Type.VOID || left == Type.ERROR) {
             System.err.printf("Erro semântico: tipo inválido no lado esquerdo do pipe: %s%n", left);
             return Type.ERROR;
         }
-        
+
         boolean rightIsFilter =
-        ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
-        ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
-        ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
+            ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
+            ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
+            ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
 
         if (rightIsFilter && left != Type.TEXT) {
-            System.err.println("Erro semântico: filtros apenas podem ser aplicados a valores do tipo text (como stdout ou stderr).");
+            System.err.println("Erro semântico: filtros apenas podem ser aplicados a valores do tipo text.");
             return Type.ERROR;
         }
 
         return Type.VOID;
     }
+
 
 //TODO: para situações do tipo "expr | execução de programa externo" a expr tem que ser do tipo texto OBRIGATORIAMNETE
 
@@ -276,12 +293,10 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
             return Type.ERROR;
         }
 
-        // visita o bloco do 'then'
         for (var stat : ifCtx.preStats.stat()) {
             if (visit(stat) == Type.ERROR) return Type.ERROR;
         }
 
-        // visita o bloco do 'else', se existir
         if (ifCtx.postStats != null) {
             for (var stat : ifCtx.postStats.stat()) {
                 if (visit(stat) == Type.ERROR) return Type.ERROR;
