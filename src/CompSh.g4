@@ -49,7 +49,7 @@ expr returns[String varName, Value val]
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!' ('[' expr (',' expr)* ']')?            #ExprExecute
     | '!!' expr '!!'                                      #ExprExecuteIsh
-    | 'stdin' expr                                        #ExprStdin
+    | 'stdin' expr?                                       #ExprStdin
     | 'NL'                                                #ExprNL
     | expr channel '^' channel                            #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe
