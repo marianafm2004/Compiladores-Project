@@ -115,7 +115,7 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
       // evaluate condition and loop through it
       while (true) {
          condition = visit(ctx.expr());
-
+         System.out.println(condition);
          if (!(condition instanceof BooleanValue)) {
             throw new RuntimeException("Loop condition must be of type boolean");
          }
@@ -239,18 +239,40 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
    @Override
    public Value visitExprPipe(CompShParser.ExprPipeContext ctx) {
-      // handle pipe expressions
-
       Value left = visit(ctx.expr(0));
       Value prevPipe = this.pipedValue;
 
       Value result;
 
-      // check what left pipe expr is goingo to be used for
+      boolean isLeftExec = ctx.expr(0) instanceof CompShParser.ExprExecuteContext;
       boolean isRightExec = ctx.expr(1) instanceof CompShParser.ExprExecuteContext;
 
-      if (isRightExec || ctx.channel() != null) {
-         // convert only if piping into external execution or extracting a channel
+      // both sides are external commands
+      if (isLeftExec && isRightExec) {
+         Program leftProgram = (Program) left;
+
+         CompShParser.ExprExecuteContext execCtx = (CompShParser.ExprExecuteContext) ctx.expr(1);
+         Value progVal = visit(execCtx.expr(0));
+         if (!progVal.isText()) {
+            throw new RuntimeException("Expected text as command.");
+         }
+         String prog = ((TextValue) progVal).value();
+
+         List<String> args = new ArrayList<>();
+         for (int i = 1; i < execCtx.expr().size(); i++) {
+            Value argVal = visit(execCtx.expr(i));
+            if (!argVal.isText()) {
+               throw new RuntimeException("Expected text as argument.");
+            }
+            args.add(((TextValue) argVal).value());
+         }
+
+         // redirect stdout of left program to stdin of right
+         result = runProgramWithStdin(prog, args, leftProgram.stdout());
+      }
+
+      // only right is external or a specific channel is selected
+      else if (isRightExec || ctx.channel() != null) {
          Program pipe;
          if (left instanceof Program) {
             pipe = (Program) left;
@@ -258,7 +280,6 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
             pipe = new Program(left);
          }
 
-         // handle channel selection
          String channel = ctx.channel() != null ? ctx.channel().getText() : "$";
          String pipeInput;
 
@@ -286,7 +307,7 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
          }
 
          if (isRightExec) {
-            // execute external program
+            // run external program with redirected input
             CompShParser.ExprExecuteContext execCtx = (CompShParser.ExprExecuteContext) ctx.expr(1);
             Value progVal = visit(execCtx.expr(0));
             if (!progVal.isText()) {
@@ -304,17 +325,19 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
             }
 
             result = runProgramWithStdin(prog, args, pipeInput);
+
          } else {
-            // just forward piped value to the pipe expr on the right
+            // right-hand side is an expression like 'stdout'
+            this.pipedValue = new TextValue(pipeInput);
             result = visit(ctx.expr(1));
          }
+
       } else {
-         // nothing program-related (default situation): just pass pipe value
+         // normal pipe into an expression
          this.pipedValue = left;
          result = visit(ctx.expr(1));
       }
 
-      // restore previous pipe
       this.pipedValue = prevPipe;
       return result;
    }
@@ -804,8 +827,8 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
    @Override
    public Value visitExprFilter(CompShParser.ExprFilterContext ctx) {
-      // apply grep-like filter
-      Value patternValue = visit(ctx.expr(1));
+      // apply grep-like filter to piped value
+      Value patternValue = visit(ctx.expr());
       if (!(patternValue instanceof TextValue)) {
          throw new RuntimeException("Grep filter can only be applied to Text");
       }

@@ -29,6 +29,14 @@ public class TextValue extends Value {
   public Value add(Value other) {
     if (other.isText()) {
       return new TextValue(this.val + ((TextValue) other).value());
+    } else if (other.isProgram()) {
+      return new TextValue(this.val + ((Program) other).stdout); // concatenate stdout
+    } else if (other.isReal()) {
+      return new TextValue(this.val + ((RealValue) other).value().toString());
+    } else if (other.isInteger()) {
+      return new TextValue(this.val + ((IntegerValue) other).value().toString());
+    } else if (other.isBool()) {
+      return new TextValue(this.val + ((BooleanValue) other).value().toString());
     }
     throw new RuntimeException("Cannot add Text with " + other.type());
   }

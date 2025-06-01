@@ -36,7 +36,7 @@ expr returns[String varName, Value val]
     | expr 'or' expr                                      #ExprAndOr
     | 'prefix' expr                                       #ExprPrefix
     | 'suffix' expr                                       #ExprSuffix
-    | expr '/' expr                                       #ExprFilter
+    | '/' expr                                            #ExprFilter
     | '[' expr (',' expr)* ']'                            #ExprListLiteral
     | 'store' 'in'? ID (':' TYPE)?                        #ExprPipeAssignement
     |'stdout'                                             #ExprStdout
