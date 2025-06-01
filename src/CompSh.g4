@@ -10,8 +10,8 @@ stat
   ;
 
 loop
-  : 'loop' 'while' expr 'do' (stat ';'?)* 'end'                                               #LoopHead
-  | 'loop' (stat ';'?)* 'until' expr 'end'                                                    #LoopTail
+  : 'loop' 'while' expr 'do' statBlock 'end'                                                  #LoopHead
+  | 'loop' statBlock 'until' expr 'end'                                                       #LoopTail
   | 'loop' preStats=statBlock 'while' expr 'do' postStats=statBlock 'end'                     #loopMiddle
   ;
 
@@ -43,13 +43,13 @@ expr returns[String varName, Value val]
     | STRING                                              #ExprStr
     | INT                                                 #ExprInt
     | FLOAT                                               #ExprFloat
-    | 'true'					   	                                #ExprBoolTrue
-    | 'false'						                                  #ExprBoolFalse
+    | 'true'                                              #ExprBoolTrue
+    | 'false'                                             #ExprBoolFalse
     | ID                                                  #ExprId
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!' ('[' expr (',' expr)* ']')?            #ExprExecute
     | '!!' expr '!!'                                      #ExprExecuteIsh
-    | 'stdin' expr                                        #ExprStdin
+    | 'stdin' expr?                                       #ExprStdin
     | 'NL'                                                #ExprNL
     | expr channel '^' channel                            #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe

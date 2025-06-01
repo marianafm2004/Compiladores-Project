@@ -1,33 +1,48 @@
-public class Value {
 
-    public String type;         // "integer", "real", "text"
-    public Object value;        // Integer, Double, String
+public abstract class Value {
 
+  protected final Type type;
 
-    public Value(String type, Object value) {
-        this.type = type;
-        this.value = value;
-    }
+  protected Value(Type type) {
+    this.type = type;
+  }
 
+  public Type type() {
+    return this.type;
+  }
 
-    public boolean isNumeric() {
-        return type.equals("integer") || type.equals("real");
-    }
+  public boolean isText() {
+    return this.type == Type.TEXT;
+  }
 
-    public boolean isText() {
-        return type.equals("text");
-    }
+  public boolean isInteger() {
+    return this.type == Type.INTEGER;
+  }
 
-    public boolean isProgram() {
-        return type.equals("program");
-    }
+  public boolean isReal() {
+    return this.type == Type.REAL;
+  }
 
-    public String getTypeName() {
-        return type;
-    }
+  public boolean isProgram() {
+    return this.type == Type.PROGRAM;
+  }
 
-    @Override
-    public String toString() {
-        return String.valueOf(value);
-    }
+  public boolean isBool() {
+    return this.type == Type.BOOLEAN;
+  }
+
+  public abstract Object value();
+
+  public abstract Value multiply(Value other);
+
+  public abstract Value divide(Value other);
+
+  public abstract Value add(Value other);
+
+  public abstract Value subtract(Value other);
+
+  public abstract Value unary(String sign);
+
+  public abstract Value convertTo(Type type);
+
 }

@@ -19,7 +19,7 @@ public class TypeSystem {
     public Type checkBinaryOperation(Type left, String op, Type right) {
         switch (op) {
             case "+":
-                if (left == Type.TEXT && right == Type.TEXT)
+                if (left == Type.TEXT || right == Type.TEXT)
                     return Type.TEXT;
                 // continua para casos numéricos
             case "-":
@@ -40,7 +40,8 @@ public class TypeSystem {
         
         // Casos especiais:
         return (target == Type.PROGRAM && source == Type.TEXT) ||
-            (target == Type.TEXT && (source == Type.INTEGER || source == Type.REAL));
+            (target == Type.TEXT && (source == Type.INTEGER || source == Type.REAL)) ||
+            (target == Type.LIST && source == Type.LIST);
     }
 
     public boolean isValidConversion(Type target, Type source) {
@@ -49,7 +50,8 @@ public class TypeSystem {
         // Conversões permitidas (a validação do conteúdo será em tempo de execução)
         return (target == Type.INTEGER && source == Type.TEXT) ||
             (target == Type.REAL && source == Type.TEXT) ||
-            (target == Type.TEXT && (source == Type.INTEGER || source == Type.REAL));
+            (target == Type.TEXT && (source == Type.INTEGER || source == Type.REAL)) ||
+            (target == Type.LIST && source == Type.TEXT); 
     }
 
     public void dumpSymbolTable() {

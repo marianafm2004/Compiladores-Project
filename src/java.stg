@@ -1,6 +1,12 @@
-main(name, stat, needsScanner) ::= <<
+main(name, stat, needsScanner, needsBang) ::= <<
 <if(needsScanner)>
 import java.util.Scanner;
+<endif>
+
+<if(needsBang)>
+import static java.lang.System.*;
+import java.util.*;
+import java.io.*;
 <endif>
 
 public class <name> {
@@ -27,14 +33,13 @@ stats(stat) ::= <<
 
 
 
-decl(type,var,value) ::= <<
+decl(type, var, value) ::= <<
 <type> <var><if(value)> = <value><endif>;
 >>
 
 
-
-statDeclaration(ID, TYPE) ::= <<
-<TYPE> <ID>;
+statDeclaration(IDList, TYPE) ::= <<
+<TYPE> <IDList>;
 >>
 
 assign(var, value) ::= <<
@@ -48,12 +53,20 @@ block(stat) ::= <<
 
 
 // !"ls"!
-exprExecute(commandCode, processVar, commandVar) ::= <<
+exprExecute(commandCode, processVar, commandVar, additionalParams) ::= <<
+
+<commandCode>
+
 StringBuilder <processVar>_out = new StringBuilder();
 StringBuilder <processVar>_err = new StringBuilder();
 String <processVar>_exitCode = "-1";
 try {
-    Process proc = Runtime.getRuntime().exec(<commandVar>);
+    String command = <commandVar>;
+<if(additionalParams)>
+    command += " " + <additionalParams>;
+<endif>
+
+    Process proc = Runtime.getRuntime().exec(command);
     BufferedReader outReader = new BufferedReader(new InputStreamReader(proc.getInputStream()));
     BufferedReader errReader = new BufferedReader(new InputStreamReader(proc.getErrorStream()));
 
@@ -72,8 +85,11 @@ try {
 String <processVar>_stdout = <processVar>_out.toString().trim();
 String <processVar>_stderr = <processVar>_err.toString().trim();
 String <processVar>_exit = <processVar>_exitCode;
->>
+String <processVar>_value = "";
 
+Program <processVar> = new Program(<processVar>_stdout, <processVar>_stderr, Integer.parseInt(<processVar>_exit), new TextValue(<processVar>_value)
+);
+>>
 
 
 
@@ -121,7 +137,6 @@ exprParen(expr) ::= <<
 // operador pipe
 exprPipeExpr(type, var, expr1, pipe, channel, expr2) ::= <<
 <expr1>
-<type> <var> = <pipe><if(channel)> <channel><endif>;
 <expr2>
 >>
 
@@ -205,9 +220,6 @@ String <inputVar> = sc.nextLine();
 >>
 
 
-
-
-
 // prints Stdout and Stderr
 printStdout(stat,value) ::= <<
 <if(stat)><stat; separator="\n"><endif>
@@ -217,4 +229,64 @@ System.out.println(<value>);
 printStderr(stat,value) ::= <<
 <if(stat)><stat; separator="\n"><endif>
 System.err.println(<value>);
+>>
+
+
+
+// relações de ordem 
+exprRelational(stat, op, value1, value2, resultVar) ::= <<
+
+<stats(stat)>
+boolean <resultVar>;
+
+if (<value1> <op> <value2>) {
+    <resultVar> = true;
+} else {
+    <resultVar> = false;
+}
+
+>>
+
+
+exprAndOr(stat, op, value1, value2, resultVar) ::= <<
+
+<stats(stat)>
+boolean <resultVar>;
+
+if (<value1> <op> <value2>) {
+    <resultVar> = true;
+} else {
+    <resultVar> = false;
+}
+
+>>
+
+//If conditional
+visitIf(expr, preStats, postStats) ::= <<
+
+<expr>
+
+if (v3) {
+<preStats>
+} else {
+<postStats>
+}
+
+>>
+
+
+
+
+// loop
+loopHead(cond, stats) ::= <<
+while (<cond>) {
+    <stats; separator="\n">
+}
+>>
+
+loopTail(cond, stats, resultVar) ::= <<
+boolean <resultVar>;
+do {
+    <stats; separator="\n">
+} while (!(<cond>));
 >>
