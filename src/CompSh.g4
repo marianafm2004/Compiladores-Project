@@ -52,7 +52,7 @@ expr returns[String varName, Value val]
     | 'NL'                                                #ExprNL
     | expr channel '^' channel                            #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe
-    | 'stdin' prompt=(STRING | ID)?                   #ExprStdin
+    | 'stdin' prompt=(STRING | ID)?                       #ExprStdin
     ;
 
 // pipe expressions
