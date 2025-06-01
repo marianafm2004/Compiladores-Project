@@ -1,23 +1,20 @@
 public class Program extends Value {
   public String stdout;
   public String stderr;
-  public int exitValue;
+  public Integer exitValue = null;
   public Value value;
-
-  public Program(String out, String err, int code, Value val) {
-    super(Type.PROGRAM);
-    this.stdout = out;
-    this.stderr = err;
-    this.exitValue = code;
-    this.value = val;
-  }
 
   public Program() {
     super(Type.PROGRAM);
-    this.stdout = "";
-    this.stderr = "";
-    this.exitValue = 0;
+    this.stdout = null;
+    this.stderr = null;
+    this.exitValue = null;
     this.value = null;
+  }
+
+  public Program(Value val) {
+    super(Type.PROGRAM);
+    this.value = val;
   }
 
   public Program(String out, String err, int code) {
@@ -26,6 +23,14 @@ public class Program extends Value {
     this.stderr = err;
     this.exitValue = code;
     this.value = null;
+  }
+
+  public Program(String out, String err, int code, Value val) {
+    super(Type.PROGRAM);
+    this.stdout = out;
+    this.stderr = err;
+    this.exitValue = code;
+    this.value = val;
   }
 
   public Value value() {
@@ -71,6 +76,6 @@ public class Program extends Value {
 
   @Override
   public Value convertTo(Type type) {
-    throw new RuntimeException("Cannot convert Program to " + type);
+    return this.value.convertTo(type);
   }
 }
