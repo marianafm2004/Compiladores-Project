@@ -212,12 +212,13 @@ System.exit(Integer.parseInt(<value>));
 
 
 // stdin
-exprStdin(promptDecl, promptVar, inputVar, castCode, targetType, varName) ::= <<
+exprStdin(promptDecl, promptVar, inputVar, targetType, varName, castCode) ::= <<
 <promptDecl>
 System.out.print(<promptVar>);
-String <inputVar> = sc.nextLine();  
-<targetType> <varName> = <castCode>;
+String <inputVar> = sc.nextLine();
+<pipeAssignDeclare(targetType, varName, castCode, "")>
 >>
+
 
 
 // prints Stdout and Stderr

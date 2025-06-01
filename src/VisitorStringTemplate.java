@@ -573,15 +573,13 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
       StringBuilder additionalParamsBuilder = new StringBuilder();
       List<String> paramVars = new ArrayList<>();
   
-      // Começa do índice 1, pois o 0 é o comando
       for (int i = 1; i < ctx.expr().size(); i++) {
           ST paramCode = visit(ctx.expr(i));
           String paramVar = ctx.expr(i).varName;
           paramVars.add(paramVar);
-          res.add("commandCode", paramCode); // adiciona código de param
+          res.add("commandCode", paramCode);
       }
   
-      // Cria a expressão "param1 + ' ' + param2 + ..." só se houver
       String additionalParams = "";
       if (!paramVars.isEmpty()) {
           additionalParams = String.join(" + \" \" + ", paramVars);
@@ -606,16 +604,27 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
       ST res = allTemplates.getInstanceOf("exprStdin");
 
-      ST promptExpr = visit(ctx.expr());
-      String promptVar = ctx.expr().varName;
-      res.add("promptDecl", promptExpr);
+      String promptVar;
+      String promptDecl = "";
+
+      if (ctx.prompt != null) {
+         if (ctx.prompt.getType() == CompShParser.STRING) {
+            promptVar = ctx.prompt.getText();
+         } else {
+            promptVar = "\"\" + " + ctx.prompt.getText() + " + \"\"";
+         }
+      } else {
+         promptVar = "\">\"";
+      }
+
+      res.add("promptDecl", promptDecl);
       res.add("promptVar", promptVar);
 
       String inputVar = newVarName();
       res.add("inputVar", inputVar);
 
-      String destinationVar = pipeVar; // ou outra lógica dependendo do uso
-      String expectedType = "String"; // default
+      String destinationVar = pipeVar;
+      String expectedType = "String";
 
       if (destinationVar != null && declaredVars.containsKey(destinationVar)) {
          expectedType = declaredVars.get(destinationVar);
