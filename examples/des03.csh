@@ -8,8 +8,3 @@ stdin "Path: " | store in path: text;
 
 "exit: "+exit+NL | stdout
 "stderr:"+NL+err+NL | stdout
-
-!"ls"! || / "java" | stdout
-res || prefix "   " | stdout
-res |& prefix "-->" | stdout
-res |? suffix NL | stdout

@@ -237,6 +237,7 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
       return null;
    }
 
+   // currently only supports execute | execute (more than this does not work!)
    @Override
    public Value visitExprPipe(CompShParser.ExprPipeContext ctx) {
       Value left = visit(ctx.expr(0));
