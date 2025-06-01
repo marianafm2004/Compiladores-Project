@@ -59,6 +59,14 @@ public class BooleanValue extends Value {
 
   @Override
   public Value convertTo(Type type) {
+    if (type == Type.PROGRAM) {
+      return new Program(this);
+    }
     throw new RuntimeException("Cannot convert Boolean");
+  }
+
+  @Override
+  public String toString() {
+    return this.value().toString();
   }
 }

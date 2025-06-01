@@ -76,6 +76,17 @@ public class Program extends Value {
 
   @Override
   public Value convertTo(Type type) {
+    if (type == Type.PROGRAM) {
+      return this;
+    }
     return this.value.convertTo(type);
+  }
+
+  @Override
+  public String toString() {
+    return "PROGRAM: \nStdout: " + this.stdout
+        + "\nStderr: " + this.stderr
+        + "\nExitValue: " + this.exitValue
+        + "\nValue: " + this.value + "\n";
   }
 }

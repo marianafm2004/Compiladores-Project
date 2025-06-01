@@ -77,8 +77,15 @@ public class RealValue extends Value {
         return new IntegerValue((int) this.val);
       case TEXT:
         return new TextValue(String.valueOf(this.val));
+      case PROGRAM:
+        return new Program(this);
       default:
         throw new RuntimeException("Cannot convert Real to " + type);
     }
+  }
+
+  @Override
+  public String toString() {
+    return this.value().toString();
   }
 }

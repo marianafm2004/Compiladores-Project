@@ -78,9 +78,16 @@ public class IntegerValue extends Value {
         return new RealValue((double) this.val);
       case TEXT:
         return new TextValue(String.valueOf(this.val));
+      case PROGRAM:
+        return new Program(this);
       default:
         throw new RuntimeException("Cannot convert Integer to " + type);
     }
+  }
+
+  @Override
+  public String toString() {
+    return this.value().toString();
   }
 
 }

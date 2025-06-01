@@ -50,10 +50,10 @@ expr returns[String varName, Value val]
     | TYPE '(' expr ')'                                   #ExprTypeCast
     | '!' expr '!' ('[' expr (',' expr)* ']')?            #ExprExecute
     | '!!' expr '!!'                                      #ExprExecuteIsh
-    | 'stdin' expr?                                       #ExprStdin
     | 'NL'                                                #ExprNL
     | expr channel '^' channel                            #ExprRedirection
     | expr '|' channel? expr                              #ExprPipe
+    | 'stdin' prompt=(STRING | ID)?                   #ExprStdin
     ;
 
 // pipe expressions

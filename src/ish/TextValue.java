@@ -52,9 +52,16 @@ public class TextValue extends Value {
         return new RealValue(Double.parseDouble(this.val));
       case TEXT:
         return this;
+      case PROGRAM:
+        return new Program(this);
       default:
         throw new RuntimeException("Cannot convert Text to " + type);
     }
+  }
+
+  @Override
+  public String toString() {
+    return this.value();
   }
 
 }

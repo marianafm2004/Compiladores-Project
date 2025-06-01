@@ -227,92 +227,94 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
          throw new RuntimeException("Don't know what to print!");
       }
 
-      // if piped value is of type program --print stderr channel
-      if (this.pipedValue instanceof Program) {
-         Program prog = (Program) this.pipedValue;
-         System.err.println(prog.value.value());
-         return null;
+      if (this.pipedValue instanceof Program && ((Program) this.pipedValue).stderr() != null) {
+         // if program --print stderr
+         System.err.println(((Program) this.pipedValue).stderr());
+      } else {
+         // if not program just print its normal value
+         System.err.println(this.pipedValue.value());
       }
-
-      // print actual value to stderr
-      System.err.print(this.pipedValue.value());
       return null;
    }
 
    @Override
    public Value visitExprPipe(CompShParser.ExprPipeContext ctx) {
-      // store the value of expr into piped value so it can be used later
+      // handle pipe expressions
+
       Value left = visit(ctx.expr(0));
-
-      // store previous pipedValue
       Value prevPipe = this.pipedValue;
-
-      // make sure left side is a program variable
-      Program pipe;
-      if (left instanceof Program) {
-         pipe = (Program) left;
-      } else {
-         // wrap non-program values into program
-         pipe = new Program(left);
-      }
-
-      // handle channels --default: all
-      String channel = ctx.channel() != null ? ctx.channel().getText() : "$";
-      String pipeInput;
-      Boolean all = false;
-      Boolean none = false;
-
-      switch (channel) {
-         case "$":
-            pipeInput = pipe.value().value().toString();
-            break;
-         case "|":
-            pipeInput = pipe.stdout();
-            break;
-         case "&":
-            pipeInput = pipe.stderr();
-            break;
-         case "?":
-            pipeInput = Integer.toString(pipe.exitValue());
-            break;
-         default:
-            throw new RuntimeException("Unknown channel");
-      }
-
-      this.pipedValue = pipe;
-
-      // check if right expression is an external program
-      boolean isRightExec = ctx.expr(1) instanceof CompShParser.ExprExecuteContext;
-
-      // TODO: check if necessary
-      boolean isLeftExec = ctx.expr(0) instanceof CompShParser.ExprExecuteContext;
 
       Value result;
 
-      if (isRightExec) {
-         CompShParser.ExprExecuteContext execCtx = (CompShParser.ExprExecuteContext) ctx.expr(1);
-         Value progVal = visit(execCtx.expr(0));
-         if (!progVal.isText()) {
-            throw new RuntimeException("Expected text as command.");
-         }
-         String prog = ((TextValue) progVal).value();
+      // check what left pipe expr is goingo to be used for
+      boolean isRightExec = ctx.expr(1) instanceof CompShParser.ExprExecuteContext;
 
-         List<String> args = new ArrayList<>();
-         for (int i = 1; i < execCtx.expr().size(); i++) {
-            Value argVal = visit(execCtx.expr(i));
-            if (!argVal.isText()) {
-               throw new RuntimeException("Expected text as argument.");
+      if (isRightExec || ctx.channel() != null) {
+         // convert only if piping into external execution or extracting a channel
+         Program pipe;
+         if (left instanceof Program) {
+            pipe = (Program) left;
+         } else {
+            pipe = new Program(left);
+         }
+
+         // handle channel selection
+         String channel = ctx.channel() != null ? ctx.channel().getText() : "$";
+         String pipeInput;
+
+         switch (channel) {
+            case "$":
+               pipeInput = pipe.value().value().toString();
+               break;
+            case "|":
+               pipeInput = pipe.stdout();
+               break;
+            case "&":
+               pipeInput = pipe.stderr();
+               break;
+            case "?":
+               pipeInput = Integer.toString(pipe.exitValue());
+               break;
+            default:
+               throw new RuntimeException("Unknown channel");
+         }
+
+         if (ctx.channel() != null) {
+            this.pipedValue = new TextValue(pipeInput);
+         } else {
+            this.pipedValue = pipe;
+         }
+
+         if (isRightExec) {
+            // execute external program
+            CompShParser.ExprExecuteContext execCtx = (CompShParser.ExprExecuteContext) ctx.expr(1);
+            Value progVal = visit(execCtx.expr(0));
+            if (!progVal.isText()) {
+               throw new RuntimeException("Expected text as command.");
             }
-            args.add(((TextValue) argVal).value());
-         }
+            String prog = ((TextValue) progVal).value();
 
-         result = runProgramWithStdin(prog, args, pipeInput);
+            List<String> args = new ArrayList<>();
+            for (int i = 1; i < execCtx.expr().size(); i++) {
+               Value argVal = visit(execCtx.expr(i));
+               if (!argVal.isText()) {
+                  throw new RuntimeException("Expected text as argument.");
+               }
+               args.add(((TextValue) argVal).value());
+            }
+
+            result = runProgramWithStdin(prog, args, pipeInput);
+         } else {
+            // just forward piped value to the pipe expr on the right
+            result = visit(ctx.expr(1));
+         }
       } else {
-         // not an external program --use piped value globally
+         // nothing program-related (default situation): just pass pipe value
+         this.pipedValue = left;
          result = visit(ctx.expr(1));
       }
 
-      // restore old pipe value
+      // restore previous pipe
       this.pipedValue = prevPipe;
       return result;
    }
@@ -410,21 +412,27 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
       if (this.pipedValue == null) {
          throw new RuntimeException("Don't know where to store " + id);
       }
-
-      if (this.pipedValue instanceof Program) {
-         Program prog = (Program) this.pipedValue;
-      }
-
       if (ctx.TYPE() == null) {
          // store in without declaration of new variable
-         valueToStore = this.pipedValue;
+         if (this.pipedValue instanceof Program) {
+            Program prog = (Program) this.pipedValue;
+            valueToStore = prog;
+         } else {
+            valueToStore = this.pipedValue;
+         }
       } else {
          // store in with declaration of a new variable
-         String typeStr = ctx.TYPE().getText();
-         Type type = Type.fromString(typeStr);
-         valueToStore = this.pipedValue.convertTo(type);
+         if (this.pipedValue instanceof Program) {
+            Program prog = (Program) this.pipedValue;
+            String typeStr = ctx.TYPE().getText();
+            Type type = Type.fromString(typeStr);
+            valueToStore = prog.convertTo(type);
+         } else {
+            String typeStr = ctx.TYPE().getText();
+            Type type = Type.fromString(typeStr);
+            valueToStore = this.pipedValue.convertTo(type);
+         }
       }
-
       memory.put(id, valueToStore);
       return valueToStore;
    }
@@ -436,15 +444,13 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
          throw new RuntimeException("Don't know what to print!");
       }
 
-      // if piped value is of type program --print stdout channel
-      if (this.pipedValue instanceof Program) {
-         Program prog = (Program) this.pipedValue;
-         System.out.println(prog.value.value());
-         return null;
+      if (this.pipedValue instanceof Program && ((Program) this.pipedValue).stdout() != null) {
+         // if program --print stdout
+         System.out.println(((Program) this.pipedValue).stdout());
+      } else {
+         // if not program just print its normal value
+         System.out.println(this.pipedValue.value());
       }
-
-      // otherwise just print actual value to stdout
-      System.out.print(this.pipedValue.value());
       return null;
    }
 
@@ -783,14 +789,17 @@ public class ishInterpreter extends CompShBaseVisitor<Value> {
 
    @Override
    public Value visitExprStdin(CompShParser.ExprStdinContext ctx) {
-      // handle input from the user
+      // handle user input
 
-      // read from stdin
-      System.out.print(ctx.expr().getText().replace("\"", ""));
+      // if prompt --print to screen
+      if (ctx.prompt != null) {
+         System.out.print(ctx.prompt.getText().substring(1, ctx.prompt.getText().length() - 1));
+      }
+
+      // Read input from stdin
       Scanner sc = new Scanner(System.in);
       String line = sc.nextLine();
       return new TextValue(line);
-
    }
 
    @Override
