@@ -199,16 +199,17 @@ System.out.println(<value>);
 >>
 
 StdoutChannel(value) ::= <<
-System.out.println(<value>);
+System.out.print(<value>.stdout);
 >>
 
 StderrChannel(value) ::= <<
-System.err.println(<value>);
+System.out.print(<value>.stderr);
 >>
 
 ExitChannel(value) ::= <<
 System.exit(Integer.parseInt(<value>));
 >>
+
 
 
 // stdin
@@ -235,18 +236,31 @@ System.err.println(<value>);
 
 
 // relações de ordem 
-exprRelational(stat, op, value1, value2, resultVar) ::= <<
+exprRelationalEquals(stat, value1, value2, resultVar) ::= <<
+boolean <resultVar>;
 
 <stats(stat)>
+
+if (<value1>.equals(<value2>)) {
+    <resultVar> = true;
+} else {
+    <resultVar> = false;
+}
+>>
+
+exprRelationalDefault(stat, op, value1, value2, resultVar) ::= <<
 boolean <resultVar>;
+
+<stats(stat)>
 
 if (<value1> <op> <value2>) {
     <resultVar> = true;
 } else {
     <resultVar> = false;
 }
-
 >>
+
+
 
 
 exprAndOr(stat, op, value1, value2, resultVar) ::= <<
@@ -279,15 +293,29 @@ if (v3) {
 
 
 // loop
-loopHead(cond, stats) ::= <<
-while (<cond>) {
+loopHead(condStat, cond, stats) ::= <<
+while (true) {
+    <condStat> // Recalcula condVar
+    if (!<cond>) break;
+
     <stats; separator="\n">
 }
 >>
 
-loopTail(cond, stats, resultVar) ::= <<
-boolean <resultVar>;
+loopTail(initStats, stats, condStat, cond) ::= <<
+<initStats; separator="\n">
 do {
     <stats; separator="\n">
+    <condStat>
 } while (!(<cond>));
+>>
+
+
+
+
+loopMiddle(cond, preStats, postStats) ::= <<
+<preStats; separator="\n">
+do {
+<postStats; separator="\n">
+} while (<cond>);
 >>
