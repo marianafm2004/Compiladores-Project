@@ -7,18 +7,10 @@ import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ParserRuleContext;
 
-
-
 import java.io.IOException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.*;
 import java.util.stream.Collectors;
 
 
@@ -72,7 +64,7 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
              idList.append(", ");
          }
 
-         idList.append(ctx.declaration().ID(i).getText()); // Aqui obtemos o ID
+         idList.append(ctx.declaration().ID(i).getText());
      }
 
       String type = ctx.declaration().TYPE().getText();
@@ -103,72 +95,57 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
    @Override
    public ST visitLoopHead(CompShParser.LoopHeadContext ctx) {
       ST res = allTemplates.getInstanceOf("loopHead");
-
-      // Visita a expressão e obtém a ST com os statements
       ST condST = visit(ctx.expr());
 
-      // Obtem a variável booleana resultante da condição
       String condVar = ctx.expr().varName;
 
-      // Visita o corpo do loop
       List<ST> statsST = new ArrayList<>();
       for (CompShParser.StatContext statCtx : ctx.stat()) {
          ST st = visit(statCtx);
          if (st != null) statsST.add(st);
       }
 
-      // Adiciona ao template
-      res.add("cond", condVar); // usa só o nome da variável na condição
-      res.add("condStat", condST); // todos os statements que calculam a condição
+      res.add("cond", condVar);
+      res.add("condStat", condST);
       res.add("stats", statsST);
 
       return res;
    }
 
+   @Override
+   public ST visitLoopTail(CompShParser.LoopTailContext ctx) {
+      ST res = allTemplates.getInstanceOf("loopTail");
+      ST condST = visit(ctx.expr());
 
+      String condVar = ctx.expr().varName;
 
+      List<ST> initStats = new ArrayList<>();
+      ST condDecl = new ST("<type> <name>;");
+      condDecl.add("type", "boolean");
+      condDecl.add("name", condVar);
+      initStats.add(condDecl);
 
-@Override
-public ST visitLoopTail(CompShParser.LoopTailContext ctx) {
-   ST res = allTemplates.getInstanceOf("loopTail");
+      List<ST> statsST = new ArrayList<>();
+      for (CompShParser.StatContext statCtx : ctx.stat()) {
+         ST st = visit(statCtx);
+         if (st != null) statsST.add(st);
+      }
 
-   // Visita a condição
-   ST condST = visit(ctx.expr());
-   String condVar = ctx.expr().varName;
+      res.add("initStats", initStats);
+      res.add("stats", statsST);
+      res.add("condStat", condST);
+      res.add("cond", condVar);
 
-   // Declaração da variável condicional antes do loop
-   List<ST> initStats = new ArrayList<>();
-   ST condDecl = new ST("<type> <name>;");
-   condDecl.add("type", "boolean");
-   condDecl.add("name", condVar);
-   initStats.add(condDecl);
-
-   // Corpo do loop
-   List<ST> statsST = new ArrayList<>();
-   for (CompShParser.StatContext statCtx : ctx.stat()) {
-      ST st = visit(statCtx);
-      if (st != null) statsST.add(st);
+      return res;
    }
-
-   // Adiciona ao template
-   res.add("initStats", initStats);
-   res.add("stats", statsST);
-   res.add("condStat", condST);
-   res.add("cond", condVar);
-
-   return res;
-}
-
-
 
    @Override
    public ST visitLoopMiddle(CompShParser.LoopMiddleContext ctx) {
       ST res = allTemplates.getInstanceOf("loopMiddle");
 
+      String resultVar = newVarName();
+      ctx.expr().varName = resultVar;
       ST condST = visit(ctx.expr());
-
-      // ST condDecl = new ST("<cond>");
-      // condDecl.add("cond", condST);
 
       List<ST> prestatsST = new ArrayList<>();
       for (CompShParser.StatContext statCtx : ctx.preStats.stat()) {
@@ -186,22 +163,27 @@ public ST visitLoopTail(CompShParser.LoopTailContext ctx) {
          }
       }
 
-      res.add("cond", condST);
+      poststatsST.add(condST);
+
+      res.add("resultVar", resultVar);
       res.add("preStats", prestatsST);
       res.add("postStats", poststatsST);
-
-      // ST group = new ST("<condDecl>\n<loop>");
-      // group.add("condDecl", condDecl);
-      // group.add("loop", res);
 
       return res;
    }
 
    @Override
    public ST visitIf(CompShParser.IfContext ctx) {
-      ST res = allTemplates.getInstanceOf("visitIf"); // Template com nome "if"
+      ST res = new ST("<decl>\n<expr>\nif (<condVar>) {\n<preStats; separator=\"\n\">\n} <if(postStats)>else {\n<postStats; separator=\"\n\">\n}<endif>");
 
-      res.add("expr", visit(ctx.expr()));
+      ST exprST = visit(ctx.expr());             
+      String condVar = ctx.expr().varName;
+
+      String decl = "boolean " + condVar + ";";
+
+      res.add("decl", decl);
+      res.add("expr", exprST);
+      res.add("condVar", condVar);
 
       List<ST> preStats = ctx.preStats.stat().stream()
          .map(this::visit)
@@ -217,9 +199,6 @@ public ST visitLoopTail(CompShParser.LoopTailContext ctx) {
 
       return res;
    }
-
-
-
 
    @Override public ST visitStatBlock(CompShParser.StatBlockContext ctx) {
       ST res = null;
@@ -532,51 +511,59 @@ public ST visitLoopTail(CompShParser.LoopTailContext ctx) {
       //return res;
    }
 
-@Override 
-public ST visitExprRelational(CompShParser.ExprRelationalContext ctx) {
-   
-   String var = newVarName();
-   ctx.varName = var;
+   @Override 
+   public ST visitExprRelational(CompShParser.ExprRelationalContext ctx) {
+      String var;
+      if (ctx.varName != null) {
+         var = ctx.varName;
+      } else {
+         var = newVarName();
+         ctx.varName = var;
+      }
 
-   ST left = visit(ctx.expr(0));
-   ST right = visit(ctx.expr(1));
+      ST left = visit(ctx.expr(0));
+      ST right = visit(ctx.expr(1));
 
-   String op = ctx.getChild(1).getText();
+      String op = ctx.getChild(1).getText();
 
-   String typeLeft = types.get(ctx.expr(0));
-   String typeRight = types.get(ctx.expr(1));
+      String typeLeft = types.get(ctx.expr(0));
+      String typeRight = types.get(ctx.expr(1));
 
-   if ("=".equals(op) && "String".equals(typeLeft) && "String".equals(typeRight)) {
-       // Usa template específico para equals de strings
-       ST res = allTemplates.getInstanceOf("exprRelationalEquals");
-       res.add("stat", left);
-       res.add("stat", right);
-       res.add("value1", ctx.expr(0).varName);
-       res.add("value2", ctx.expr(1).varName);
-       res.add("resultVar", var);
-       return res;
-   } else {
-       // Usa template padrão com operadores normais
-       ST res = allTemplates.getInstanceOf("exprRelationalDefault");
+      boolean isString = "String".equals(typeLeft) || typeLeft == null
+                     || "String".equals(typeRight) || typeRight == null;
 
-       String javaOp;
-       if ("/=".equals(op)) {
-           javaOp = "!=";
-       } else if ("=".equals(op)) {
-           javaOp = "==";     
-       } else {
-           javaOp = op;
-       }
+      if (("=".equals(op) || "/=".equals(op)) && isString) {
+         ST res;
+         if ("=".equals(op)) {
+            res = allTemplates.getInstanceOf("exprRelationalEquals");
+         } else {
+            res = allTemplates.getInstanceOf("exprRelationalNotEquals");
+         }
+         res.add("stat", left);
+         res.add("stat", right);
+         res.add("value1", ctx.expr(0).varName);
+         res.add("value2", ctx.expr(1).varName);
+         res.add("resultVar", var);
+         return res;
 
-       res.add("stat", left);
-       res.add("stat", right);
-       res.add("value1", ctx.expr(0).varName);
-       res.add("value2", ctx.expr(1).varName);
-       res.add("op", javaOp);
-       res.add("resultVar", var);
-       return res;
+      } else {
+         ST res = allTemplates.getInstanceOf("exprRelationalDefault");
+
+         String javaOp = switch (op) {
+               case "/=" -> "!=";
+               case "="  -> "==";
+               default   -> op;
+         };
+
+         res.add("stat", left);
+         res.add("stat", right);
+         res.add("value1", ctx.expr(0).varName);
+         res.add("value2", ctx.expr(1).varName);
+         res.add("op", javaOp);
+         res.add("resultVar", var);
+         return res;
+      }
    }
-}
 
 
 
@@ -604,10 +591,10 @@ public ST visitExprRelational(CompShParser.ExprRelationalContext ctx) {
 
       String signal = ctx.sign.getText();
       String type;
-      String valueExpr = ctx.expr().varName; // usar a variável gerada pelo inner expression
+      String valueExpr = ctx.expr().varName;
 
       if (signal.equals("not")) {
-         signal = "!"; // operador lógico em Java
+         signal = "!";
          type = "boolean";
       } else {
          type = "double";
@@ -649,7 +636,7 @@ public ST visitExprRelational(CompShParser.ExprRelationalContext ctx) {
       String processVar = newVarName();
       ctx.varName = processVar;
   
-      res.add("commandCode", commandCode); // comando principal
+      res.add("commandCode", commandCode);
       res.add("commandVar", commandVar);
       res.add("processVar", processVar);
       if (!additionalParams.isEmpty())

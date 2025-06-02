@@ -237,8 +237,6 @@ System.err.println(<value>);
 
 // relações de ordem 
 exprRelationalEquals(stat, value1, value2, resultVar) ::= <<
-boolean <resultVar>;
-
 <stats(stat)>
 
 if (<value1>.equals(<value2>)) {
@@ -248,9 +246,18 @@ if (<value1>.equals(<value2>)) {
 }
 >>
 
-exprRelationalDefault(stat, op, value1, value2, resultVar) ::= <<
-boolean <resultVar>;
+exprRelationalNotEquals(stat, value1, value2, resultVar) ::= <<
+<stats(stat)>
 
+if (!<value1>.equals(<value2>)) {
+    <resultVar> = true;
+} else {
+    <resultVar> = false;
+}
+>>
+
+
+exprRelationalDefault(stat, op, value1, value2, resultVar) ::= <<
 <stats(stat)>
 
 if (<value1> <op> <value2>) {
@@ -259,34 +266,29 @@ if (<value1> <op> <value2>) {
     <resultVar> = false;
 }
 >>
-
 
 
 
 exprAndOr(stat, op, value1, value2, resultVar) ::= <<
-
 <stats(stat)>
 boolean <resultVar>;
-
 if (<value1> <op> <value2>) {
     <resultVar> = true;
 } else {
     <resultVar> = false;
 }
-
 >>
 
+
+
 //If conditional
-visitIf(expr, preStats, postStats) ::= <<
-
+visitIf(expr, condVar, preStats, postStats) ::= <<
 <expr>
-
-if (v3) {
-<preStats>
-} else {
-<postStats>
-}
-
+if (<condVar>) {
+<preStats; separator="\n">
+} <if(postStats)>else {
+<postStats; separator="\n">
+}<endif>
 >>
 
 
@@ -295,12 +297,14 @@ if (v3) {
 // loop
 loopHead(condStat, cond, stats) ::= <<
 while (true) {
-    <condStat> // Recalcula condVar
+    boolean <cond>;
+    <condStat>
     if (!<cond>) break;
 
     <stats; separator="\n">
 }
 >>
+
 
 loopTail(initStats, stats, condStat, cond) ::= <<
 <initStats; separator="\n">
@@ -311,11 +315,10 @@ do {
 >>
 
 
-
-
-loopMiddle(cond, preStats, postStats) ::= <<
-<preStats; separator="\n">
+loopMiddle(resultVar, preStats, postStats) ::= <<
+boolean <resultVar>;
 do {
-<postStats; separator="\n">
-} while (<cond>);
+    <preStats; separator="\n">
+    <postStats; separator="\n">
+} while (!<resultVar>);
 >>
