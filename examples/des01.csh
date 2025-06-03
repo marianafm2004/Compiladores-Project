@@ -4,6 +4,7 @@ stdin "a: " | store in a: real;
 stdin "b: " | store in b: real;
 stdin "c: " | store in c: real;
 
+root1, root2: real
 
 if b*b-4*a*c < 0 then
    "Complex roots! " | stderr
@@ -15,4 +16,3 @@ else
    "root 1: "+root1 | stdout
    "root 2: "+root2 | stdout
 end
-

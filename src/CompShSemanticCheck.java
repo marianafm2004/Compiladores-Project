@@ -18,22 +18,22 @@ public class CompShSemanticCheck extends CompShBaseVisitor<Type> {
         return Type.VOID;
     }
 
-@Override
-public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
-    var ids = ctx.declaration().ID();
-    Type declaredType = Type.fromString(ctx.declaration().TYPE().getText());
+    @Override
+    public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
+        var ids = ctx.declaration().ID();
+        Type declaredType = Type.fromString(ctx.declaration().TYPE().getText());
 
-    for (var idToken : ids) {
-        String id = idToken.getText();
-        if (typeSystem.symbolExists(id)) {
-            System.err.println("Erro semântico: variável '" + id + "' já foi declarada.");
-            return Type.ERROR;
+        for (var idToken : ids) {
+            String id = idToken.getText();
+            if (typeSystem.symbolExists(id)) {
+                System.err.println("Erro semântico: variável '" + id + "' já foi declarada.");
+                return Type.ERROR;
+            }
+            typeSystem.addSymbol(id, declaredType);
         }
-        typeSystem.addSymbol(id, declaredType);
-    }
 
-    return Type.VOID;
-}
+        return Type.VOID;
+    }
 
     @Override
     public Type visitExprPipeAssignement(CompShParser.ExprPipeAssignementContext ctx) {
@@ -122,12 +122,42 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
 
         return Type.PROGRAM;
     }
+    
+    
     @Override
     public Type visitExprPipe(CompShParser.ExprPipeContext ctx) {
+        Type left = visit(ctx.expr(0));
+        Type right = visit(ctx.expr(1));
 
+        String canal = ctx.channel() != null ? ctx.channel().getText() : "|";
+
+        boolean rightIsFilter =
+            ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
+            ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
+            ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
+
+        // Se for um programa com canal, converte o tipo com base no canal
+        if (left == Type.PROGRAM && canal != null) {
+            switch (canal) {
+                case "|":
+                case "&":
+                    left = Type.TEXT;
+                    break;
+                case "?":
+                    left = rightIsFilter ? Type.TEXT : Type.INTEGER;
+                    break;
+                case "*":
+                case "$":
+                    left = Type.PROGRAM;
+                    break;
+                case "-":
+                    left = Type.VOID;
+                    break;
+            }
+        }
+        
         if (ctx.expr(1) instanceof CompShParser.ExprPipeAssignementContext assignCtx) {
             Type leftType = visit(ctx.expr(0));
-
             String id = assignCtx.ID().getText();
 
             Type declaredType;
@@ -154,32 +184,17 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
                 }
             }
 
-            if (leftType == Type.VOID) {
-                leftType = declaredType;
-            }
+            // Exceção: permitir guardar resultados de um 'program' diretamente em text/integer/real (caso bc ou echo devolva valor simples)
 
-            if (!typeSystem.isValidConversion(declaredType, leftType)) {
+            if (leftType == Type.PROGRAM && (declaredType == Type.TEXT || declaredType == Type.INTEGER || declaredType == Type.REAL)) {
+                // Aceita implicitamente
+            } else if (!typeSystem.isValidConversion(declaredType, leftType)) {
                 System.err.printf("Erro semântico: não é possível armazenar %s em variável do tipo %s%n", leftType, declaredType);
                 return Type.ERROR;
             }
 
-            return Type.VOID;
+            return declaredType;
         }
-
-        Type left = visit(ctx.expr(0));
-        Type right = visit(ctx.expr(1));
-        
-        //TODO: para situações do tipo "expr | execução de programa externo" a expr tem que ser do tipo texto OBRIGATORIAMNETE
-        if (ctx.expr(1) instanceof CompShParser.ExprExecuteContext ||
-            ctx.expr(1) instanceof CompShParser.ExprExecuteIshContext) {
-            
-            if (left != Type.TEXT) {
-                System.err.println("Erro semântico: apenas valores do tipo text podem ser usados como entrada para execução externa.");
-                return Type.ERROR;
-            }
-        }
-
-        String canal = ctx.channel() != null ? ctx.channel().getText() : "|";
 
         boolean rightAcceptsInput =
             ctx.expr(1) instanceof CompShParser.ExprStdoutContext ||
@@ -204,19 +219,14 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
             return Type.ERROR;
         }
 
-        boolean rightIsFilter =
-            ctx.expr(1) instanceof CompShParser.ExprFilterContext ||
-            ctx.expr(1) instanceof CompShParser.ExprPrefixContext ||
-            ctx.expr(1) instanceof CompShParser.ExprSuffixContext;
-
         if (rightIsFilter && left != Type.TEXT) {
             System.err.println("Erro semântico: filtros apenas podem ser aplicados a valores do tipo text.");
             return Type.ERROR;
         }
+        
+        return rightIsFilter ? Type.TEXT : right;
 
-        return Type.VOID;
     }
-
 
     @Override
     public Type visitExprPlusMinus(CompShParser.ExprPlusMinusContext ctx) {
@@ -316,7 +326,7 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
 
         return Type.VOID;
     }   
-
+    
     @Override
     public Type visitLoopHead(CompShParser.LoopHeadContext ctx) {
         Type cond = visit(ctx.expr());
@@ -324,50 +334,64 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
             System.err.println("Erro semântico: condição do loop 'while' requer valor booleano.");
             return Type.ERROR;
         }
+        
+        if (ctx.stat().isEmpty()) {
+            System.err.println("Erro semântico: corpo do loop 'while' está vazio.");
+            return Type.ERROR;
+        }
 
-        for (var s : ctx.statBlock().stat()) {
-            if (visit(s) == Type.ERROR) return Type.ERROR;
+        for (var stat : ctx.stat()) {
+            if (visit(stat) == Type.ERROR) return Type.ERROR;
         }
 
         return Type.VOID;
     }
-
-
+    
     @Override
     public Type visitLoopTail(CompShParser.LoopTailContext ctx) {
+        for (var stat : ctx.stat()) {
+            if (visit(stat) == Type.ERROR) return Type.ERROR;
+        }
+        
+        if (ctx.stat().isEmpty()) {
+            System.err.println("Erro semântico: corpo do loop 'until' está vazio.");
+            return Type.ERROR;
+        }
+
+
         Type cond = visit(ctx.expr());
         if (cond != Type.BOOLEAN) {
             System.err.println("Erro semântico: condição do loop 'until' requer valor booleano.");
             return Type.ERROR;
         }
 
-        for (var s : ctx.statBlock().stat()) {
-            if (visit(s) == Type.ERROR) return Type.ERROR;
-        }
-
         return Type.VOID;
     }
-
 
     @Override
     public Type visitLoopMiddle(CompShParser.LoopMiddleContext ctx) {
-        Type cond = visit(ctx.expr());
-        if (cond != Type.BOOLEAN) {
-            System.err.println("Erro semântico: condição do loop intermédio requer valor booleano.");
+        // Verificar se os blocos existem mas estão vazios
+        boolean preEmpty = ctx.preStats == null || ctx.preStats.stat().isEmpty();
+        boolean postEmpty = ctx.postStats == null || ctx.postStats.stat().isEmpty();
+
+        if (preEmpty || postEmpty) {
+            System.err.println("Erro semântico: loop 'while ... do ... end' requer blocos antes e depois da condição.");
             return Type.ERROR;
         }
 
-        for (var s : ctx.preStats.stat()) {
-            if (visit(s) == Type.ERROR) return Type.ERROR;
+        if (visit(ctx.preStats) == Type.ERROR) return Type.ERROR;
+
+        Type cond = visit(ctx.expr());
+        if (cond != Type.BOOLEAN) {
+            System.err.println("Erro semântico: condição do loop 'while' requer valor booleano.");
+            return Type.ERROR;
         }
-        for (var s : ctx.postStats.stat()) {
-            if (visit(s) == Type.ERROR) return Type.ERROR;
-        }
+
+        if (visit(ctx.postStats) == Type.ERROR) return Type.ERROR;
 
         return Type.VOID;
     }
 
-    
     @Override
     public Type visitExprListLiteral(CompShParser.ExprListLiteralContext ctx) {
         for (var exprCtx : ctx.expr()) {
@@ -384,8 +408,46 @@ public Type visitStatDeclaration(CompShParser.StatDeclarationContext ctx) {
         return Type.LIST;
     }
     
-    //TODO:FALTAM OS FILTROS GREP E SED E OS OPERADORES DE SUFIXOS E PREFIXOS AQUI
+    @Override
+    public Type visitExprPrefix(CompShParser.ExprPrefixContext ctx) {
+        Type argType = visit(ctx.expr());
+        if (argType == Type.ERROR) return Type.ERROR;
+
+        if (argType != Type.TEXT) {
+            System.err.println("Erro semântico: operador 'prefix' só pode ser aplicado a texto.");
+            return Type.ERROR;
+        }
+
+        return Type.TEXT;
+    }
     
+    @Override
+    public Type visitExprSuffix(CompShParser.ExprSuffixContext ctx) {
+        Type argType = visit(ctx.expr());
+        if (argType == Type.ERROR) return Type.ERROR;
+
+        if (argType != Type.TEXT) {
+            System.err.println("Erro semântico: operador 'suffix' só pode ser aplicado a texto.");
+            return Type.ERROR;
+        }
+
+        return Type.TEXT;
+    }
+    
+    @Override
+    public Type visitExprFilter(CompShParser.ExprFilterContext ctx) {
+        Type filterExprType = visit(ctx.expr());
+
+        if (filterExprType == Type.ERROR) return Type.ERROR;
+
+        if (filterExprType != Type.TEXT) {
+            System.err.println("Erro semântico: expressão de filtro (após '/') tem de ser texto.");
+            return Type.ERROR;
+        }
+        return Type.TEXT;
+    }
+
+
     @Override
     public Type visitExprRedirection(CompShParser.ExprRedirectionContext ctx) {
         String src = ctx.channel(0).getText();
