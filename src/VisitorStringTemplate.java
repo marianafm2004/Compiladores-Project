@@ -567,17 +567,20 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
 
 
 
-   @Override public ST visitExprListLiteral(CompShParser.ExprListLiteralContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
+   @Override
+   public ST visitExprListLiteral(CompShParser.ExprListLiteralContext ctx) {
+      ST st = allTemplates.getInstanceOf("listLiteral");
+
+      // Percorrer as expressões da lista
+      for (CompShParser.ExprContext exprCtx : ctx.expr()) {
+         ST exprST = visit(exprCtx);
+         st.add("elements", exprST.render()); // adiciona o código da expressão na lista
+      }
+
+      return st;
    }
 
-   @Override public ST visitExprRedirection(CompShParser.ExprRedirectionContext ctx) {
-      ST res = null;
-      return visitChildren(ctx);
-      //return res;
-   }
+
 
    @Override public ST visitExprUnary(CompShParser.ExprUnaryContext ctx) {
       
@@ -644,6 +647,7 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
   
       return res;
    }
+
 
 
    @Override public ST visitExprStdin(CompShParser.ExprStdinContext ctx) {
@@ -841,6 +845,7 @@ public class VisitorStringTemplate extends CompShBaseVisitor<ST> {
           case "float", "real" -> "double";
           case "text" -> "String";
           case "program" -> "Program";
+          case "list" -> "ListValue";
           default -> type;
       };
   }

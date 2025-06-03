@@ -105,6 +105,12 @@ exprInt(var, value) ::= << <var> <value> >>
 exprFloat(value) ::= << <value> >>
 exprId(id) ::= <<>>
 
+listLiteral(var, elements) ::= <<
+List<Object> <var> = Arrays.asList(
+  <elements; separator=", ">
+);
+>>
+
 
 
 // expressoes aritmeticas

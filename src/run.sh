@@ -20,5 +20,5 @@ EXECUTABLE="$1"
 javac "$EXECUTABLE"
 
 # run the file
-BASE_NAME=$(basename "$EXECUTABLE" .class)
-java "$BASENAME"
+BASE_NAME=$(basename "$EXECUTABLE" .java)
+java "$BASE_NAME"
