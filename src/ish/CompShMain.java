@@ -19,6 +19,14 @@ public class CompShMain {
          // begin parsing at program rule:
          ParseTree tree = parser.program();
          if (parser.getNumberOfSyntaxErrors() == 0) {
+            CompShSemanticCheck semanticCheck = new CompShSemanticCheck();
+            CompShType result = semanticCheck.visit(tree);
+
+            if (result == CompShType.ERROR) {
+               System.err.println("Erros semânticos encontrados. Interpretação abortada.");
+               System.exit(2);
+            }
+
             // print LISP-style tree:
             // System.out.println(tree.toStringTree(parser));
             ishInterpreter visitor0 = new ishInterpreter();
